@@ -1,0 +1,25 @@
+locationId,zone,readingTime,relativeHumidity,temperature,source
+LOC-WARE-001,Loading Dock,2026-12-11 06:00,55.9,9.1,zone-sensor
+LOC-WARE-001,Packing Area,2026-12-11 06:00,48.1,16.9,zone-sensor
+LOC-WARE-001,Dry Goods Aisle,2026-12-11 06:00,42.5,16.5,zone-sensor
+LOC-WARE-001,Loading Dock,2026-12-11 06:30,n/a,9.0,zone-sensor
+LOC-WARE-001,Chocolate Room,2026-12-11 06:00,42.2,13.8,zone-sensor
+LOC-WARE-001,Loading Dock,2026-12-11 07:00,62.0,6.0,zone-sensor
+LOC-WARE-001,Packing Area,2026-12-11 07:00,46.4,16.7,zone-sensor
+LOC-WARE-001,Chocolate Room,2026-12-11 06:45,131.0,13.9,zone-sensor
+LOC-WARE-001,Dry Goods Aisle,2026-12-11 07:00,42.4,15.7,zone-sensor
+LOC-WARE-001,Chocolate Room,2026-12-11 07:00,41.3,13.6,zone-sensor
+LOC-WARE-001,Loading Dock,2026-12-11 07:30,n/a,9.2,zone-sensor
+LOC-WARE-001,Loading Dock,2026-12-11 08:00,61.4,5.3,zone-sensor
+LOC-WARE-001,Packing Area,2026-12-11 08:00,46.0,16.6,zone-sensor
+LOC-WARE-001,,2026-12-11 07:45,47.9,16.8,zone-sensor
+LOC-WARE-001,Dry Goods Aisle,2026-12-11 08:00,41.9,16.0,zone-sensor
+LOC-WARE-001,Chocolate Room,2026-12-11 08:00,42.7,14.2,zone-sensor
+LOC-WARE-001,Packing Area,2026-12-11 25:00,48.0,16.9,zone-sensor
+LOC-WARE-001,Loading Dock,2026-12-11 09:00,59.1,5.8,zone-sensor
+LOC-WARE-001,Loading Dock,2026-12-11 08:30,n/a,9.3,zone-sensor
+LOC-WARE-001,Packing Area,2026-12-11 09:00,45.7,17.3,zone-sensor
+LOC-WARE-001,Dry Goods Aisle,2026-12-11 09:00,40.7,16.1,zone-sensor
+LOC-WARE-001,Chocolate Room,2026-12-11 08:45,129.5,14.0,zone-sensor
+LOC-WARE-001,Chocolate Room,2026-12-11 09:00,43.3,14.5,zone-sensor
+LOC-WARE-001,Dry Goods Aisle,2026-12-11 25:00,42.6,16.4,zone-sensor

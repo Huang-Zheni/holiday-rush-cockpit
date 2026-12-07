@@ -1,0 +1,164 @@
+/// Sam's Monday-morning briefing: one call that gathers what matters in the warehouse
+/// and turns it into a short, ranked list of things to do today.
+Class HRC.Briefing
+{
+
+ClassMethod Build() As %DynamicObject
+{
+    set asOf = ##class(HRC.Util.Config).AsOf(), loc = ##class(HRC.Util.Config).Warehouse()
+    set suppliers = ##class(HRC.Suppliers.Performance).BySupplier()
+    set atRisk = ##class(HRC.Suppliers.Performance).AtRiskShipments(50)
+    set expiry = ##class(HRC.Lots.Picker).ExpiryHealth(asOf, , loc)
+    set late = ##class(HRC.Sales.Util).LateOrders(10)
+    set revenue = ##class(HRC.Sales.Util).RevenueByProduct()
+    do ##class(HRC.Weather.Alerts).RetirePastForecasts()
+    set humidity = ##class(HRC.Weather.Report).Summary(3)
+    set pipeline = ##class(HRC.Ops.ErrorStats).Summary(168, 5)
+    set readiness = ##class(HRC.Supply.Readiness).Build(asOf)
+    set rh = ##class(HRC.Supply.Readiness).Headline(readiness)
+
+    // headline numbers
+    set delivered = 0, ontime = 0, it = suppliers.%GetIterator()
+    while it.%GetNext(, .s) { set delivered = delivered + s.delivered, ontime = ontime + s.onTime }
+    set totalRevenue = 0, it = revenue.%GetIterator()
+    while it.%GetNext(, .r) { set totalRevenue = totalRevenue + r.revenue }
+    set worstZone = "", worstRH = -1, it = humidity.zones.%GetIterator()
+    while it.%GetNext(, .z) { if (z.zone '= "Outdoor") && (z.relativeHumidity > worstRH) { set worstRH = z.relativeHumidity, worstZone = z.zone } }
+
+    set headline = {
+        "onTimeDeliveryPct": ($select(delivered:+$fnumber(ontime / delivered * 100, "", 1), 1:"")),
+        "supplyShipmentsAtRisk": (atRisk.%Size()),
+        "expiringInventoryPct": (expiry.expiringPct),
+        "expiredLots": (expiry.expiredLots), "expiringSoonLots": (expiry.expiringSoonLots),
+        "lateStoreOrders": (late.lateOrders),
+        "revenueToDate": (+$fnumber(totalRevenue, "", 2)),
+        "openHumidityIssues": (humidity.openIssues.%Size()),
+        "basketsShort": (rh.basketsShort), "basketsAtRisk": (rh.basketsAtRisk),
+        "worstZone": (worstZone), "worstZoneHumidity": ($select(worstRH<0:"", 1:worstRH))
+    }
+    quit {
+        "asOf": (asOf), "warehouse": (loc), "generatedAt": ($zdatetime($horolog, 3)),
+        "today": ($zdate($horolog, 3)), "todayName": (##class(HRC.Weather.Alerts).DayName($zdate($horolog, 3))),
+        "headline": (headline), "actions": (##class(HRC.Actions).Apply(..Actions(suppliers, atRisk, expiry, late, humidity, pipeline, readiness))),
+        "suppliers": (suppliers), "atRiskShipments": (atRisk), "inventory": (expiry),
+        "packFirst": (..PackFirst(asOf, loc)),
+        "lateOrders": (late), "revenueByBasket": (revenue), "humidity": (humidity),
+        "pipeline": (pipeline), "readiness": (readiness)
+    }
+}
+
+/// Ranked to-do list for today.
+/// "today", "tomorrow" or "on Sun Dec 6", relative to the real calendar day (the weather is live).
+ClassMethod When(day As %String) As %String
+{
+    set h = $zdateh(day, 3, , , , , , , "")
+    quit:h="" "is coming"
+    quit $case(h - $horolog, 0:"today", 1:"tomorrow", :"on "_##class(HRC.Weather.Alerts).DayName(day))
+}
+
+ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry As %DynamicObject, late As %DynamicObject, humidity As %DynamicObject, pipeline As %DynamicObject = "", readiness As %DynamicObject = "") As %DynamicArray
+{
+    set out = []
+    // 1. humidity first: it destroys stock fastest
+    set it = humidity.openIssues.%GetIterator()
+    while it.%GetNext(, .i) {
+        do out.%Push({"priority":"high", "area":"Humidity", "title":($select(i.data.rule="forecast":"Damp weather "_..When(i.data.day)_", protect soft goods", 1:"High humidity in "_i.zone)), "detail":(i.description), "ref":(i.uid)})
+        quit:out.%Size()>=2
+    }
+    // 1b. baskets that cannot be packed (or only if late shipments arrive)
+    if $isobject(readiness) {
+        kill ingr
+        set it = readiness.ingredients.%GetIterator()
+        while it.%GetNext(, .g) { set ingr(g.item) = g }
+        set it = readiness.baskets.%GetIterator(), n = 0
+        while it.%GetNext(, .b) {
+            continue:(b.status'="Short")&&(b.status'="At risk")
+            set n = n + 1 quit:n>3
+            set why = "", it2 = b.becauseOf.%GetIterator()
+            while it2.%GetNext(, .w) {
+                set g = ingr(w.item), deps = "", it3 = g.dependsOn.%GetIterator()
+                while it3.%GetNext(, .d) { set:d.risk'="" deps = deps_$select(deps="":"", 1:", ")_d.supplier_" "_d.quantity_$select(d.risk["overdue":" overdue since "_d.eta, 1:" due "_d.eta_", late") }
+                set why = why_$select(why="":"", 1:" ")_w.itemName_": "_g.usableStock_" usable, "_g.neededNextDays_" needed by "_readiness.until_
+                          $select(g.shortToday:", not enough for today's orders", g.stockLastsUntil'="":", stock lasts until "_g.stockLastsUntil, 1:"")_$select(deps'="":". Waiting for: "_deps, 1:"")_"."
+            }
+            do out.%Push({"priority":"high", "area":"Baskets", "title":($select(b.status="Short":"Cannot pack "_b.basketName_" from "_b.from, 1:b.basketName_" depends on late shipments")_" ("_b.ordersAffected_" store orders)"),
+                          "detail":($extract(why, 1, 400)), "ref":(b.basket)})
+        }
+    }
+    // 2. suppliers to call: one call per supplier, most late shipments first, with what is still owed
+    kill bySup, rank
+    set it = atRisk.%GetIterator()
+    while it.%GetNext(, .s) {
+        set bySup(s.supplierName) = $get(bySup(s.supplierName)) + 1
+        set it2 = s.items.%GetIterator()
+        while it2.%GetNext(, .li) { set bySup(s.supplierName, "items", li.itemName) = $get(bySup(s.supplierName, "items", li.itemName)) + li.quantity }
+    }
+    set name = ""
+    for { set name = $order(bySup(name)) quit:name=""  set rank(-bySup(name), name) = "" }
+    set c = "", nCalls = 0
+    for { set c = $order(rank(c)) quit:c=""
+        set name = ""
+        for { set name = $order(rank(c, name)) quit:name=""
+            set items = "", item = ""
+            for { set item = $order(bySup(name, "items", item)) quit:item=""  set items = items_$select(items="":"", 1:", ")_item_" "_$fnumber(bySup(name, "items", item), ",") }
+            set nCalls = nCalls + 1
+            do out.%Push({"priority":($select(nCalls<=3:"high", 1:"medium")), "area":"Suppliers", "title":("Call "_name_": "_bySup(name)_$select(bySup(name)=1:" shipment is", 1:" shipments are")_" running past the promised day"),
+                          "detail":("Still owed: "_$extract(items, 1, 320)_"."), "ref":(name)})
+        }
+    }
+    // worst on-time supplier
+    if suppliers.%Size() > 0 {
+        set w = suppliers.%Get(0)
+        do out.%Push({"priority":"medium", "area":"Suppliers", "title":(w.supplierName_" has the lowest on-time rate: "_w.onTimePct_"%"),
+                      "detail":(w.late_" of "_w.delivered_" deliveries were late, by "_w.avgDaysLateWhenLate_" days on average. Order earlier or add a backup supplier for the last two weeks before the holidays."), "ref":(w.supplier)})
+    }
+    // 3. stock
+    if expiry.expiredLots > 0 {
+        do out.%Push({"priority":"medium", "area":"Inventory", "title":("Pull "_expiry.expiredLots_$select(expiry.expiredLots=1:" expired lot", 1:" expired lots")_" ("_$fnumber(expiry.expiredQuantity, ",")_" units) off the shelves"),
+                      "detail":"They can no longer be sold; write them off so they are not packed by mistake.", "ref":"expired"})
+    }
+    if expiry.expiringSoonLots > 0 {
+        do out.%Push({"priority":"medium", "area":"Inventory", "title":(expiry.expiringSoonLots_$select(expiry.expiringSoonLots=1:" lot expires", 1:" lots expire")_" before they could ship ("_$fnumber(expiry.expiringSoonQuantity, ",")_" units)"),
+                      "detail":"Too short-dated for store orders: mark down for the staff shop or donate this week.", "ref":"expiring"})
+    }
+    // 4. late store orders
+    if late.lateOrders > 0 {
+        do out.%Push({"priority":"medium", "area":"Store orders", "title":(late.lateOrders_$select(late.lateOrders=1:" store order is late", 1:" store orders are late")),
+                      "detail":"See the late orders list; prioritise them in today's packing plan.", "ref":"late-orders"})
+    }
+    // 5. data pipeline: readings that never reached the cockpit (bad sensor lines, failed records)
+    if $isobject(pipeline) && (pipeline.totalErrors > 0) && (pipeline.errorTypes.%Size() > 0) {
+        set top = pipeline.errorTypes.%Get(0)
+        do out.%Push({"priority":"low", "area":"Data pipeline", "title":(pipeline.totalErrors_$select(pipeline.totalErrors=1:" sensor or weather reading was", 1:" sensor or weather readings were")_" rejected this week"),
+                      "detail":("Most common ("_top.count_"x, "_top.component_"): "_$extract(top.errorType, 1, 160)_". Ask IT to check that sensor or gateway."), "ref":"pipeline"})
+    }
+    quit out
+}
+
+/// For every item in stock, the lot to pack first today (FEFO).
+ClassMethod PackFirst(asOf As %String, loc As %String) As %DynamicArray
+{
+    set out = [], rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT DISTINCT productId FROM SC_Data.ProductInventory WHERE siteLocationId = ? AND quantity > 0 ORDER BY productId", loc)
+    while rs.%Next() {
+        set r = ##class(HRC.Lots.Picker).NextLot(rs.%GetData(1), asOf, , loc)
+        do out.%Push({"item":(r.item), "itemName":(r.itemName), "nextLot":(r.nextLot), "eligibleQuantity":(r.eligibleQuantity), "skippedLots":(r.skippedLots.%Size()), "message":(r.message)})
+    }
+    quit out
+}
+
+/// Every Holiday Rush KPI evaluated by SCO's Business KPI engine (optionally by its first dimension).
+ClassMethod KpiValues(expand As %Boolean = 0) As %DynamicArray
+{
+    set out = [], it = ##class(HRC.KPI.Setup).Definitions().%GetIterator()
+    while it.%GetNext(, .def) {
+        set dim = ""
+        if expand && $isobject(def.deepseeKpiSpec.kpiDimensions) && (def.deepseeKpiSpec.kpiDimensions.%Size() > 0) {
+            set dim = def.deepseeKpiSpec.kpiDimensions.%Get(0).name
+        }
+        do out.%Push({"name":(def.name), "label":(def.label), "watchingThreshold":(def.watchingThreshold), "warningThreshold":(def.warningThreshold),
+                      "expandDimension":(dim), "value":(##class(HRC.KPI.Setup).Value(def.name, dim))})
+    }
+    quit out
+}
+
+}

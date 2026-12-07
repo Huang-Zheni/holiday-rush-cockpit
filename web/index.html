@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holiday Rush Cockpit - CrunchCo Warehouse</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f2f5f3; --surface: #ffffff; --ink: #15201c; --ink-2: #5a6964; --grid: #e3e9e6; --border: #d9e1dd;
+    --brand: #123c2f; --brand-2: #1b5341; --on-brand: #eef6f1; --on-brand-2: #a9c7ba;
+    --series-1: #257de0; --series-1-soft: #cce3fd;
+    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+    --good-text: #006c10; --critical-text: #b42324;
+    --display: Bahnschrift, "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+    --body: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0e1513; --surface: #17201d; --ink: #e8efec; --ink-2: #95a39e; --grid: #27322e; --border: #2b3733;
+      --brand: #0b2a20; --brand-2: #14402f;
+      --series-1: #338ced; --series-1-soft: #1b3a5e; --good-text: #4cd264; --critical-text: #ff8a8a;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 var(--body); }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 28px; }
+
+  /* masthead: the spruce band carries the briefing */
+  .mast { background: var(--brand); color: var(--on-brand); }
+  .mast-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding-top: 16px; }
+  .mast-top .name { font: 600 17px/1 var(--display); letter-spacing: .3px; }
+  .mast-top .where { color: var(--on-brand-2); font-size: 13px; }
+  .mast-top .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .mast button { background: transparent; color: var(--on-brand); border-color: rgba(255,255,255,.28); }
+  .mast button { white-space: nowrap; }
+  @media (max-width: 620px) { .wrap { padding: 0 16px; } .mast-top .tools { margin-left: 0; } }
+  .mast button:hover { background: var(--brand-2); }
+  .brief { padding: 34px 0 30px; max-width: 980px; }
+  .brief .hello { color: var(--on-brand-2); font-size: 15px; margin: 0 0 6px; }
+  .brief h1 { font: 600 clamp(28px, 4.2vw, 46px)/1.08 var(--display); letter-spacing: -.2px; margin: 0; text-wrap: balance; }
+  .brief .rest { font-size: 16px; line-height: 1.55; color: var(--on-brand); opacity: .92; margin: 14px 0 0; max-width: 72ch; }
+
+  /* the six numbers: one ledger row, not six cards */
+  .ledger { display: grid; grid-template-columns: repeat(6, 1fr); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; margin-top: -1px; transform: translateY(-18px); }
+  .ledger > div { padding: 14px 16px 13px; border-left: 1px solid var(--grid); min-width: 0; }
+  .ledger > div:first-child { border-left: 0; }
+  .ledger .label { color: var(--ink-2); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ledger .value { font: 600 30px/1.15 var(--display); font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
+  .ledger .note { font-size: 12px; color: var(--ink-2); }
+  @media (max-width: 1100px) { .ledger { grid-template-columns: repeat(3, 1fr); } .ledger > div:nth-child(4) { border-left: 0; } .ledger > div:nth-child(n+4) { border-top: 1px solid var(--grid); } }
+  @media (max-width: 620px) { .ledger { grid-template-columns: repeat(2, 1fr); } .ledger > div { border-left: 0; border-top: 1px solid var(--grid); } .ledger > div:nth-child(even) { border-left: 1px solid var(--grid); } .ledger > div:nth-child(-n+2) { border-top: 0; } }
+
+  nav.jump { position: sticky; top: 0; z-index: 5; background: var(--page); border-bottom: 1px solid var(--border); }
+  nav.jump .wrap { display: flex; gap: 2px; overflow-x: auto; }
+  nav.jump a { text-decoration: none; padding: 10px 12px; font-size: 13.5px; color: var(--ink-2); white-space: nowrap; border-bottom: 2px solid transparent; }
+  nav.jump a:hover { color: var(--ink); }
+  nav.jump a.on { color: var(--ink); border-bottom-color: var(--brand-2); font-weight: 600; }
+
+  main section { padding: 34px 0 6px; scroll-margin-top: 44px; }
+  main h2 { font: 600 24px/1.15 var(--display); margin: 0 0 4px; }
+  main h3 { font: 600 15px/1.3 var(--body); margin: 0 0 2px; }
+  .hint { color: var(--ink-2); font-size: 13px; margin: 0 0 14px; max-width: 86ch; }
+  .cols { display: grid; gap: 22px; grid-template-columns: repeat(12, 1fr); align-items: start; }
+  .c7 { grid-column: span 7; } .c6 { grid-column: span 6; } .c5 { grid-column: span 5; } .c12 { grid-column: span 12; }
+  .cols > * { min-width: 0; }
+  @media (max-width: 1000px) { .c7, .c6, .c5 { grid-column: span 12; } }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 16px 18px; }
+
+  .status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 1px 8px 1px 6px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--dot); }
+  .status.good { color: var(--good-text); --dot: var(--good); }
+  .status.warning { color: var(--ink); --dot: var(--warning); }
+  .status.serious { color: var(--ink); --dot: var(--serious); }
+  .status.critical { color: var(--critical-text); --dot: var(--critical); }
+
+  /* today's list: ranked, so numbered; ticking an item is Sam's own record for the day */
+  .progress { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 13px; color: var(--ink-2); }
+  .progress .track { flex: 0 0 180px; height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; }
+  .progress .fill { height: 100%; background: var(--brand-2); border-radius: 3px; transition: width .25s; }
+  ol.actions { list-style: none; margin: 0; padding: 0; counter-reset: a; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+  ol.actions li { counter-increment: a; display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 12px; padding: 13px 16px; border-top: 1px solid var(--grid); align-items: start; }
+  ol.actions li:first-child { border-top: 0; }
+  ol.actions li::before { content: counter(a); font: 600 17px/1.5 var(--display); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  ol.actions .t { font-weight: 600; font-size: 15px; }
+  ol.actions .d { color: var(--ink-2); font-size: 13px; max-width: 92ch; }
+  ol.actions .meta { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 12.5px; color: var(--ink-2); }
+  ol.actions label.done { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; white-space: nowrap; padding: 2px 0; }
+  ol.actions input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--brand-2); padding: 0; }
+  ol.actions.clip li:nth-child(n+9) { display: none; }
+  ol.actions .note-issue { color: var(--ink-2); }
+  ol.actions li.is-done .t { text-decoration: line-through; color: var(--ink-2); font-weight: 500; }
+  ol.actions li.is-done .d, ol.actions li.is-done .meta .status, ol.actions li.is-done .meta a { display: none; }
+
+  /* baskets as tags; the edge colour is the status */
+  .baskets { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+  .basket { background: var(--surface); border: 1px solid var(--border); border-left: 5px solid var(--edge); border-radius: 4px; padding: 12px 14px; }
+  .basket .n { font: 600 16px/1.25 var(--display); margin-bottom: 6px; }
+  .basket .why { font-size: 13px; margin-top: 8px; }
+  .basket .cnt { font-size: 12.5px; color: var(--ink-2); margin-top: 2px; }
+  .meter { display: inline-block; width: 110px; height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; vertical-align: middle; margin-right: 8px; }
+  .meter i { display: block; height: 100%; background: var(--series-1); border-radius: 4px 0 0 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--ink-2); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--border); padding: 6px 8px; position: sticky; top: 0; background: var(--surface); }
+  td { border-bottom: 1px solid var(--grid); padding: 7px 8px; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .scroll { max-height: 340px; overflow: auto; }
+  .sub { color: var(--ink-2); font-size: 11.5px; }
+  .pipe-nums { display: flex; gap: 32px; margin: 2px 0 12px; flex-wrap: wrap; }
+  .pipe-nums b { display: block; font: 600 24px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+  .pipe-nums span { color: var(--ink-2); font-size: 12px; }
+  .cbar { display: inline-block; height: 10px; border-radius: 0 4px 4px 0; background: var(--series-1); vertical-align: middle; margin-right: 6px; }
+  td.etype { max-width: 520px; }
+  .zones { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .zone { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+  .zone .name { font-weight: 600; display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .zone .rh { font: 600 28px/1.2 var(--display); font-variant-numeric: tabular-nums; }
+  .zone .meta { color: var(--ink-2); font-size: 12px; }
+  .issue { border-left: 3px solid var(--critical); padding: 4px 10px; margin: 10px 0; font-size: 13px; }
+  .issue.sev2 { border-left-color: var(--warning); }
+  form.lookup { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 14px; }
+  form.lookup label { display: grid; gap: 3px; font-size: 12px; color: var(--ink-2); }
+  input, select, button { font: inherit; padding: 7px 10px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); color: var(--ink); }
+  button { cursor: pointer; font-weight: 600; }
+  button.primary { background: var(--brand-2); border-color: var(--brand-2); color: #fff; }
+  .result { border-top: 1px solid var(--grid); padding-top: 12px; }
+  .big { font: 600 22px/1.2 var(--display); }
+  .muted { color: var(--ink-2); }
+  svg text { fill: var(--ink-2); font-size: 11px; }
+  svg .grid { stroke: var(--grid); stroke-width: 1; }
+  svg .bar { fill: var(--series-1); }
+  svg g:hover .bar { opacity: .8; }
+  svg .line { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; }
+  svg .area { fill: var(--series-1-soft); opacity: .6; }
+  svg .ref { stroke-width: 1.5; stroke-dasharray: 4 3; }
+  #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); padding: 6px 9px; border-radius: 5px; font-size: 12px; display: none; z-index: 10; max-width: 280px; }
+  .err { color: var(--critical-text); }
+  footer { color: var(--ink-2); font-size: 12px; padding: 34px 0 30px; }
+  details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; margin-top: 10px; }
+  details[open] summary { margin-bottom: 8px; }
+  code { font-size: 12px; }
+  .print-only { display: none; }
+
+  @media print {
+    :root { --page: #fff; --surface: #fff; --ink: #000; --ink-2: #444; --brand: #fff; --on-brand: #000; --on-brand-2: #444; }
+    nav.jump, .tools, footer, main section:not(#today), .progress .track { display: none !important; }
+    .ledger { transform: none; margin-top: 8px; }
+    .brief { padding: 8px 0; } .brief h1 { font-size: 24px; }
+    ol.actions li { break-inside: avoid; }
+    .print-only { display: block; }
+  }
+</style>
+</head>
+<body>
+<div class="mast">
+  <div class="wrap">
+    <div class="mast-top">
+      <span class="name">Holiday Rush Cockpit</span>
+      <span class="where" id="subtitle">CrunchCo Distribution Center, loading the briefing</span>
+      <span class="tools"><span class="where" id="generated"></span><button id="print">Print today's list</button><button id="refresh">Refresh</button></span>
+    </div>
+    <div class="brief">
+      <p class="hello" id="hello">Good morning, Sam.</p>
+      <h1 id="headline">Reading the warehouse</h1>
+      <p class="rest" id="rest"></p>
+    </div>
+  </div>
+</div>
+<div class="wrap"><div class="ledger" id="tiles" aria-label="Headline numbers"></div></div>
+<nav class="jump" aria-label="Sections"><div class="wrap">
+  <a href="#today">Today</a><a href="#baskets">Baskets</a><a href="#suppliers">Suppliers</a><a href="#stock">Stock</a><a href="#humidity">Humidity</a><a href="#orders">Store orders</a><a href="#system">System</a>
+</div></nav>
+<main class="wrap">
+  <section id="today">
+    <h2>Today's list</h2>
+    <p class="hint">Most urgent first: what spoils stock or stops packing comes before what can wait until the afternoon. Tick things off as you go. The list is shared, so the office and the floor see the same ticks, and it starts fresh each morning.</p>
+    <div class="progress"><span id="doneText"></span><span class="track"><span class="fill" id="doneFill" style="display:block;width:0"></span></span></div>
+    <ol class="actions" id="actions"></ol>
+    <button id="moreActions" hidden style="margin-top:10px">Show the rest</button>
+  </section>
+
+  <section id="baskets">
+    <h2>Can we pack the next three weeks?</h2>
+    <p class="hint" id="readyHint">Open store orders, through each basket's recipe, against usable stock and the shipments still on the way.</p>
+    <div class="baskets" id="readyBaskets"></div>
+    <div class="panel" style="margin-top:16px">
+      <h3>Ingredients behind it</h3>
+      <div class="scroll" id="readyItems"></div>
+    </div>
+  </section>
+
+  <section id="suppliers">
+    <h2>Suppliers</h2>
+    <p class="hint">On time means delivered on or before the day the supplier committed to. From the HRCSupplierDelivery cube and the HRC_SupplierLateDelivery KPI.</p>
+    <div class="cols">
+      <div class="panel c5">
+        <h3>On-time delivery by supplier</h3>
+        <div id="supplierChart" style="margin-top:8px"></div>
+        <details><summary>Show as table</summary><div id="supplierTable"></div></details>
+      </div>
+      <div class="panel c7">
+        <h3>Shipments to chase</h3>
+        <p class="hint">Not delivered yet, and the ETA is already after the promised day.</p>
+        <div class="scroll" id="atRisk"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="stock">
+    <h2>Stock</h2>
+    <p class="hint" id="invHint"></p>
+    <div class="cols">
+      <div class="panel c7">
+        <h3>Which lot do we pack first?</h3>
+        <p class="hint">Oldest good stock first. Expired lots and lots that would expire on the store shelf are skipped. Same answer as <code>GET /api/holidayrush/v1/lots/next?item=</code></p>
+        <form class="lookup" id="lotForm">
+          <label>Item<select id="lotItem"></select></label>
+          <label>Ship date<input type="date" id="lotDate"></label>
+          <label>Days of shelf life needed<input type="number" id="lotDays" min="0" value="21" style="width:120px"></label>
+          <label>Quantity (optional)<input type="number" id="lotQty" min="1" style="width:110px"></label>
+          <button class="primary" type="submit">Find lot</button>
+        </form>
+        <div id="lotResult" class="result muted">Pick an item to see which lot goes out first.</div>
+      </div>
+      <div class="panel c5">
+        <h3>Units expired or expiring, by item</h3>
+        <div id="invChart" style="margin-top:8px"></div>
+        <details><summary>Show as table</summary><div id="invTable"></div></details>
+      </div>
+    </div>
+  </section>
+
+  <section id="humidity">
+    <h2>Humidity</h2>
+    <p class="hint" id="humHint">Zone sensors and the outdoor forecast for the warehouse.</p>
+    <div class="zones" id="zones"></div>
+    <div class="cols">
+      <div class="panel c7"><h3>Outdoor humidity, past days and forecast (%)</h3><div id="forecastChart" style="margin-top:8px"></div></div>
+      <div class="panel c5"><h3>Open humidity issues in SCO</h3><div id="issues"></div>
+        <button id="poll" style="margin-top:8px">Check the weather now</button> <span class="muted" id="pollMsg"></span></div>
+    </div>
+  </section>
+
+  <section id="orders">
+    <h2>Store orders</h2>
+    <p class="hint" id="lateHint"></p>
+    <div class="cols">
+      <div class="panel c6"><h3>Late right now</h3><div class="scroll" id="lateOrders"></div></div>
+      <div class="panel c6"><h3>Revenue by basket, orders placed up to the snapshot date</h3><div id="revChart" style="margin-top:8px"></div></div>
+    </div>
+  </section>
+
+  <section id="system">
+    <h2>System</h2>
+    <p class="hint">For whoever looks after the data: the KPI values straight from SCO, and whether sensor and weather readings are arriving cleanly.</p>
+    <div class="cols">
+      <div class="panel c5">
+        <h3>Business KPIs, as SCO evaluates them</h3>
+        <p class="hint">Read through SCO's KPI engine, the same values as <code>/api/SC/scbi/v1/kpi/values/{name}</code>.</p>
+        <div id="kpis"></div>
+      </div>
+      <div class="panel c7">
+        <h3>Data pipeline health</h3>
+        <p class="hint" id="pipeHint">Production errors grouped by type: the same error with different values counts once. Implements Community Idea <a href="https://ideas.intersystems.com/ideas/DPI-I-772" target="_blank" rel="noopener">DPI-I-772</a>; also the cube <code>HRCProductionErrors</code> and KPI <code>HRC_ProductionErrors</code>.</p>
+        <div class="pipe-nums" id="pipeNums"></div>
+        <div class="scroll" id="pipeTypes"></div>
+        <details><summary>By component</summary><div id="pipeComps"></div></details>
+      </div>
+    </div>
+  </section>
+  <footer><a href="/api/holidayrush/v1/selftest" target="_blank" rel="noopener">Run the self-test</a> (52 checks, about 20 seconds). Data: CrunchCo Holiday Rush snapshot in InterSystems Supply Chain Orchestrator. Weather: Open-Meteo. Zone sensors: Holiday Rush Cockpit dataset.</footer>
+</main>
+<div id="tip" role="tooltip"></div>
+<script>
+const API = '/api/holidayrush/v1';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = (n, d = 0) => (n === '' || n == null || isNaN(n)) ? '-' : Number(n).toLocaleString('en-US', {minimumFractionDigits: d, maximumFractionDigits: d});
+const money = (n) => '$' + fmt(n, 0);
+const day = (d) => d ? new Date(String(d).slice(0, 10) + 'T00:00').toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : '-';
+const tip = $('tip');
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 14, innerWidth - 300) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; }
+function hideTip() { tip.style.display = 'none'; }
+function statusBadge(level, text) { return `<span class="status ${level}">${esc(text)}</span>`; }
+async function get(path) { const r = await fetch(API + path); if (!r.ok) throw new Error(path + ': HTTP ' + r.status); return r.json(); }
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+let last = null;
+
+// ---------- charts (plain SVG) ----------
+function hbar(el, rows, opts) {
+  // rows: [{label, value, tip}] - one series, so one hue and no legend
+  const w = el.clientWidth || 600, rowH = 26, left = opts.left ?? 170, right = 56, h = rows.length * rowH + 24;
+  const max = opts.max ?? Math.max(1, ...rows.map(r => r.value));
+  const x = (v) => left + (w - left - right) * v / max;
+  let s = `<svg width="${w}" height="${h}" role="img" aria-label="${esc(opts.aria)}">`;
+  for (const t of opts.ticks ?? [0, max / 2, max]) s += `<line class="grid" x1="${x(t)}" x2="${x(t)}" y1="0" y2="${h - 20}"/><text x="${x(t)}" y="${h - 6}" text-anchor="middle">${esc(opts.tickFmt ? opts.tickFmt(t) : fmt(t))}</text>`;
+  if (opts.ref != null) s += `<line class="ref" x1="${x(opts.ref)}" x2="${x(opts.ref)}" y1="0" y2="${h - 20}" style="stroke:var(--ink-2)"/>`;
+  rows.forEach((r, i) => {
+    const y = i * rowH + 4, bw = Math.max(2, x(r.value) - left);
+    s += `<text x="${left - 8}" y="${y + 13}" text-anchor="end" style="fill:var(--ink)">${esc(r.label)}</text>`;
+    s += `<g data-tip="${esc(r.tip)}"><rect class="hit" x="0" y="${y - 2}" width="${w}" height="${rowH}" fill="transparent"/>`;
+    s += `<path class="bar" d="M${left},${y} h${bw - 4} a4,4 0 0 1 4,4 v10 a4,4 0 0 1 -4,4 h-${bw - 4} z"/></g>`;
+    s += `<text x="${left + bw + 6}" y="${y + 13}" style="fill:var(--ink)">${esc(opts.valFmt ? opts.valFmt(r.value) : fmt(r.value))}</text>`;
+  });
+  el.innerHTML = s + '</svg>';
+  el.querySelectorAll('[data-tip]').forEach(g => { g.addEventListener('mousemove', e => showTip(e, g.dataset.tip)); g.addEventListener('mouseleave', hideTip); });
+}
+
+function lineChart(el, pts, opts) {
+  // pts: [[timeString, value]] - one series with reference lines for the watch / alert levels
+  const w = el.clientWidth || 600, h = opts.height ?? 190, l = 34, r = 12, t = 10, b = 24;
+  if (!pts.length) { el.innerHTML = '<p class="muted">No data yet.</p>'; return; }
+  const ts = pts.map(p => new Date(p[0].replace(' ', 'T')).getTime());
+  const t0 = Math.min(...ts), t1 = Math.max(...ts), lo = opts.min ?? 0, hi = opts.max ?? 100;
+  const x = (v) => l + (w - l - r) * (v - t0) / Math.max(1, t1 - t0), y = (v) => t + (h - t - b) * (1 - (v - lo) / (hi - lo));
+  let s = `<svg width="${w}" height="${h}" role="img" aria-label="${esc(opts.aria)}">`;
+  for (const g of [0, 25, 50, 75, 100]) s += `<line class="grid" x1="${l}" x2="${w - r}" y1="${y(g)}" y2="${y(g)}"/><text x="${l - 6}" y="${y(g) + 4}" text-anchor="end">${g}</text>`;
+  for (const ref of opts.refs ?? []) s += `<line class="ref" x1="${l}" x2="${w - r}" y1="${y(ref.v)}" y2="${y(ref.v)}" style="stroke:${ref.color}"/><text x="${w - r}" y="${y(ref.v) - 4}" text-anchor="end">${esc(ref.label)}</text>`;
+  const days = new Set();
+  ts.forEach(v => { const d = new Date(v); if (d.getHours() === 0) days.add(v); });
+  for (const d of days) s += `<text x="${x(d)}" y="${h - 6}" text-anchor="middle">${new Date(d).toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}</text>`;
+  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(ts[i]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('');
+  s += `<path class="area" d="${path}L${x(t1)},${y(lo)}L${x(t0)},${y(lo)}Z"/><path class="line" d="${path}"/>`;
+  s += `<line id="xh" class="grid" y1="${t}" y2="${h - b}" style="display:none;stroke:var(--ink-2)"/><circle id="xd" r="4" style="display:none;fill:var(--series-1);stroke:var(--surface);stroke-width:2"/>`;
+  s += `<rect x="${l}" y="0" width="${w - l - r}" height="${h}" fill="transparent" class="ov"/></svg>`;
+  el.innerHTML = s;
+  const ov = el.querySelector('.ov'), xh = el.querySelector('#xh'), xd = el.querySelector('#xd');
+  ov.addEventListener('mousemove', (e) => {
+    const box = el.querySelector('svg').getBoundingClientRect(), mx = e.clientX - box.left;
+    let i = 0, best = 1e18; ts.forEach((v, k) => { const d = Math.abs(x(v) - mx); if (d < best) { best = d; i = k; } });
+    xh.setAttribute('x1', x(ts[i])); xh.setAttribute('x2', x(ts[i])); xh.style.display = ''; xd.setAttribute('cx', x(ts[i])); xd.setAttribute('cy', y(pts[i][1])); xd.style.display = '';
+    showTip(e, `${esc(new Date(ts[i]).toLocaleString('en-US', {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric'}))}<br><b>${fmt(pts[i][1], 1)}%</b> RH`);
+  });
+  ov.addEventListener('mouseleave', () => { xh.style.display = 'none'; xd.style.display = 'none'; hideTip(); });
+}
+
+function spark(pts, alert) {
+  if (!pts.length) return '';
+  const w = 160, h = 34, vals = pts.map(p => p[1]), lo = 20, hi = 100;
+  const x = (i) => i * w / Math.max(1, pts.length - 1), y = (v) => h - 2 - (h - 4) * (v - lo) / (hi - lo);
+  const d = vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  return `<svg width="${w}" height="${h}" aria-hidden="true"><line class="ref" x1="0" x2="${w}" y1="${y(alert)}" y2="${y(alert)}" style="stroke:var(--critical)"/><path class="line" d="${d}" style="stroke-width:1.5"/></svg>`;
+}
+
+// ---------- sections ----------
+function briefing(b) {
+  const hd = b.headline, r = b.readiness, s = [];
+  const risky = (hd.basketsShort || 0) + (hd.basketsAtRisk || 0), all = r ? r.baskets.length : 0;
+  if (hd.basketsShort) s.push(`${hd.basketsShort} of ${all} baskets cannot be packed with what is in the building and on the way.`);
+  else if (risky) s.push(`${risky} of ${all} baskets can only be packed if shipments that are already overdue show up.`);
+  if (hd.openHumidityIssues) s.push(`${hd.openHumidityIssues} humidity ${hd.openHumidityIssues === 1 ? 'issue is' : 'issues are'} open, so keep soft goods away from the dock.`);
+  if (hd.supplyShipmentsAtRisk) s.push(`${hd.supplyShipmentsAtRisk} supply shipments are running behind their promised day.`);
+  if (hd.expiredLots) s.push(`${hd.expiredLots} expired lots are still on the shelves.`);
+  if (hd.lateStoreOrders) s.push(`${hd.lateStoreOrders} store orders are late.`);
+  if (!s.length) s.push('Nothing urgent this morning.');
+  const h = new Date().getHours();
+  $('hello').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ', Sam.';
+  $('headline').textContent = s[0];
+  $('rest').textContent = s.slice(1).join(' ');
+}
+
+function tiles(b) {
+  const hd = b.headline, hum = b.humidity;
+  const otd = hd.onTimeDeliveryPct, exp = hd.expiringInventoryPct;
+  const lvl = (v, warn, crit, higherIsBad = true) => v === '' || v == null ? 'warning' : (higherIsBad ? (v >= crit ? 'critical' : v >= warn ? 'warning' : 'good') : (v <= crit ? 'critical' : v <= warn ? 'warning' : 'good'));
+  const zoneLvl = hd.worstZoneHumidity === '' ? 'warning' : (hd.worstZoneHumidity >= hum.alertLevel ? 'critical' : hd.worstZoneHumidity >= hum.watchLevel ? 'warning' : 'good');
+  const label = {good: 'OK', warning: 'Watch', critical: 'Act now', serious: 'Watch'};
+  const risky = (hd.basketsShort || 0) + (hd.basketsAtRisk || 0);
+  const T = [
+    ['Baskets at risk', fmt(risky) + ' of ' + fmt((b.readiness && b.readiness.baskets.length) || 0), (hd.basketsShort ? 'critical' : risky ? 'critical' : 'good'), 'next three weeks'],
+    ['Supplier on-time delivery', fmt(otd, 1) + '%', lvl(otd, 75, 60, false), 'delivered shipments'],
+    ['Shipments running late', fmt(hd.supplyShipmentsAtRisk), lvl(hd.supplyShipmentsAtRisk, 5, 15), 'ETA after promised day'],
+    ['Stock expired or expiring', fmt(exp, 1) + '%', lvl(exp, 10, 20), `${hd.expiredLots} expired lots`],
+    ['Late store orders', fmt(hd.lateStoreOrders), lvl(hd.lateStoreOrders, 50, 150), 'not delivered yet'],
+    ['Most humid zone', hd.worstZoneHumidity === '' ? '-' : fmt(hd.worstZoneHumidity, 0) + '%', zoneLvl, hd.worstZone || 'no sensor data'],
+  ];
+  $('tiles').innerHTML = T.map(([l, v, s, n]) => `<div><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="note">${s ? statusBadge(s, label[s]) + ' ' : ''}${esc(n)}</div></div>`).join('');
+}
+
+const SECTION = {'Humidity': 'humidity', 'Baskets': 'baskets', 'Suppliers': 'suppliers', 'Inventory': 'stock', 'Store orders': 'orders', 'Data pipeline': 'system'};
+function actions(list, asOf) {
+  // ticks are kept in IRIS so every screen shows the same list; the browser copy only covers a failed save
+  const key = 'hrc-done-' + new Date().toISOString().slice(0, 10), local = store.get(key);
+  const isDone = (a) => a.done || !!local[a.key];
+  const lv = {high: ['critical', 'Now'], medium: ['warning', 'Today'], low: ['good', 'When you can']};
+  const paint = () => {
+    const n = list.filter(isDone).length;
+    $('doneText').textContent = list.length ? `${n} of ${list.length} done` : '';
+    $('doneFill').style.width = (list.length ? 100 * n / list.length : 0) + '%';
+  };
+  $('actions').innerHTML = list.length ? list.map((a, i) => `<li class="${isDone(a) ? 'is-done' : ''}"><div><div class="t">${esc(a.title)}</div><div class="d">${esc(a.detail)}</div>
+      <div class="meta">${statusBadge(...(lv[a.priority] || lv.medium))}<a href="#${SECTION[a.area] || 'today'}">${esc(a.area)}</a>${a.closesIssue ? `<span class="note-issue">${isDone(a) ? 'Issue closed in SCO' : 'Ticking this closes the issue in SCO'}</span>` : ''}</div></div>
+      <label class="done"><input type="checkbox" data-i="${i}" ${isDone(a) ? 'checked' : ''}> Done</label></li>`).join('')
+    : '<li><div><div class="t">Nothing urgent.</div><div class="d">Enjoy the coffee, and check back after the next deliveries.</div></div><span></span></li>';
+  const LIMIT = 8, extra = list.length - LIMIT;
+  $('moreActions').hidden = extra <= 0 || actions.open;
+  $('moreActions').textContent = `Show the other ${extra}`;
+  $('actions').classList.toggle('clip', extra > 0 && !actions.open);
+  $('actions').querySelectorAll('input[type=checkbox]').forEach(c => c.addEventListener('change', async () => {
+    const a = list[+c.dataset.i], li = c.closest('li'), note = li.querySelector('.note-issue');
+    a.done = c.checked; li.classList.toggle('is-done', c.checked); paint();
+    try {
+      const r = await fetch(API + '/actions/done', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({area: a.area, ref: a.ref || '', title: a.title, done: c.checked})});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json(); delete local[a.key]; store.set(key, local);
+      if (note) note.textContent = j.issueStatus === 'closed' ? 'Issue closed in SCO' : j.issueStatus === 'open' ? 'Issue reopened in SCO' : 'The issue did not change: ' + (j.issueStatus || 'no answer');
+    } catch (e) {
+      if (c.checked) local[a.key] = 1; else delete local[a.key]; store.set(key, local);
+      if (note) note.textContent = 'Saved on this computer only; SCO did not answer.';
+    }
+  }));
+  paint();
+}
+
+function suppliers(list) {
+  const rows = [...list].sort((a, b) => a.onTimePct - b.onTimePct).map(s => ({label: s.supplierName, value: s.onTimePct || 0,
+    tip: `<b>${esc(s.supplierName)}</b><br>${s.onTime} of ${s.delivered} on time (${fmt(s.onTimePct, 1)}%)<br>late by ${s.avgDaysLateWhenLate} days on average<br>${s.openAtRisk} open shipment(s) running late`}));
+  hbar($('supplierChart'), rows, {max: 100, ticks: [0, 25, 50, 75, 100], tickFmt: t => t + '%', valFmt: v => fmt(v, 1) + '%', aria: 'On-time delivery percentage by supplier', left: 170});
+  $('supplierTable').innerHTML = `<table><tr><th>Supplier</th><th class="num">Delivered</th><th class="num">Late</th><th class="num">On time</th><th class="num">Avg days late</th><th class="num">Open, late</th></tr>` +
+    list.map(s => `<tr><td>${esc(s.supplierName)}</td><td class="num">${s.delivered}</td><td class="num">${s.late}</td><td class="num">${fmt(s.onTimePct, 1)}%</td><td class="num">${s.avgDaysLateWhenLate}</td><td class="num">${s.openAtRisk}</td></tr>`).join('') + '</table>';
+}
+
+function atRisk(list) {
+  $('atRisk').innerHTML = list.length ? `<table><tr><th>Supplier</th><th>Items</th><th>Promised</th><th>ETA</th><th class="num">Days late</th></tr>` +
+    list.map(s => `<tr><td>${esc(s.supplierName)}<div class="sub">PO ${esc(String(s.purchaseOrder).slice(0, 8))}</div></td><td>${s.items.map(i => esc(i.itemName) + ' <span class="muted">x' + fmt(i.quantity) + '</span>').join('<br>')}</td><td style="white-space:nowrap">${day(s.promised)}</td><td style="white-space:nowrap">${day(s.eta)}</td><td class="num">${s.daysLateExpected}</td></tr>`).join('') + '</table>'
+    : '<p class="muted">Every open shipment is on track for its promised day.</p>';
+}
+
+function humidity(h) {
+  $('humHint').textContent = `Indoor zones show sensor readings from the last three days of the 2026-12-11 snapshot. Outdoor is live weather for the warehouse location, refreshed every hour. Watch from ${h.watchLevel}% relative humidity, alert from ${h.alertLevel}%.`;
+  const lv = {ok: ['good', 'OK'], watch: ['warning', 'Watch'], alert: ['critical', 'Alert'], unknown: ['warning', 'No data']};
+  const out = {ok: ['good', 'Dry outside'], watch: ['warning', 'Damp outside'], alert: ['warning', 'Damp outside'], unknown: ['warning', 'No data']};
+  const zones = h.zones.filter(z => z.zone !== 'Outdoor').concat(h.zones.filter(z => z.zone === 'Outdoor'));
+  $('zones').innerHTML = zones.map(z => `<div class="zone"><div class="name">${esc(z.zone)} ${statusBadge(...(z.zone === 'Outdoor' ? out[z.level] : lv[z.level]))}</div><div class="rh">${fmt(z.relativeHumidity, 0)}%</div>
+    ${spark(z.series, h.alertLevel)}<div class="meta">Peak ${fmt(z.maxLastDays, 0)}%, ${z.hoursAboveAlertLastDays} h above alert. ${z.zone === 'Outdoor' ? 'Live weather' : 'Zone sensor'}, last reading ${esc(String(z.lastReading).slice(5, 16))}.</div></div>`).join('') || '<p class="muted">No readings yet. Drop a sensor file in the inbox or check the weather.</p>';
+  lineChart($('forecastChart'), h.outdoorForecast.map(p => [p.time, p.rh]), {aria: 'Outdoor relative humidity forecast',
+    refs: [{v: 90, label: 'damp-weather warning 90%', color: 'var(--serious)'}]});
+  $('issues').innerHTML = h.openIssues.length ? h.openIssues.slice(0, 5).map(i => `<div class="issue ${i.severity === 1 ? '' : 'sev2'}"><div><b>${esc(i.uid)}</b> ${statusBadge(i.severity === 1 ? 'critical' : 'warning', i.severity === 1 ? 'Critical' : 'High')}</div>${esc(i.description)}</div>`).join('') : '<p class="muted">No open humidity issue.</p>';
+}
+
+function inventory(inv) {
+  $('invHint').textContent = `${fmt(inv.expiringPct, 1)}% of the ${fmt(inv.totalQuantity)} units in the building are expired or expire within ${inv.minShelfLifeDays} days of ${inv.asOf}.`;
+  const items = inv.items.filter(i => i.expired + i.expiringSoon > 0).sort((a, b) => (b.expired + b.expiringSoon) - (a.expired + a.expiringSoon));
+  hbar($('invChart'), items.slice(0, 10).map(i => ({label: i.itemName, value: i.expired + i.expiringSoon,
+    tip: `<b>${esc(i.itemName)}</b><br>${fmt(i.expired)} expired<br>${fmt(i.expiringSoon)} expiring soon<br>${fmt(i.atRiskPct, 1)}% of ${fmt(i.total)} units`})), {aria: 'Units expired or expiring by item', left: 190});
+  $('invTable').innerHTML = `<table><tr><th>Item</th><th class="num">Expired</th><th class="num">Expiring</th><th class="num">Total</th><th class="num">Share</th></tr>` +
+    items.map(i => `<tr><td>${esc(i.itemName)}</td><td class="num">${fmt(i.expired)}</td><td class="num">${fmt(i.expiringSoon)}</td><td class="num">${fmt(i.total)}</td><td class="num">${fmt(i.atRiskPct, 1)}%</td></tr>`).join('') + '</table>';
+}
+
+function lateOrders(l) {
+  const by = Object.entries(l.byStatus || {}).filter(([k]) => k !== 'Late - Delivered').map(([k, v]) => `${v} ${k.replace('Late - ', '').toLowerCase()}`).join(', ');
+  $('lateHint').textContent = `${l.lateOrders} store orders are late right now (${by}). Another ${fmt(l.deliveredLate)} were delivered late earlier in the season.`;
+  $('lateOrders').innerHTML = l.orders.length ? `<table><tr><th>Store</th><th>Status</th><th>Committed delivery</th><th class="num">Value</th></tr>` +
+    l.orders.map(o => `<tr><td>${esc(o.customer)}</td><td>${esc(String(o.status).replace('Late - ', ''))}</td><td>${day(o.committedDelivery)}</td><td class="num">${money(o.value)}</td></tr>`).join('') + '</table>'
+    : '<p class="muted">No store order is late.</p>';
+}
+
+function revenue(list) {
+  hbar($('revChart'), list.map(p => ({label: p.productName, value: p.revenue, tip: `<b>${esc(p.productName)}</b><br>${money(p.revenue)}<br>${fmt(p.units)} baskets`})),
+    {aria: 'Revenue by basket', left: 210, valFmt: money, tickFmt: (t) => '$' + fmt(t / 1000) + 'k'});
+}
+
+const hasT = (t) => t !== '' && t != null;
+async function kpis() {
+  try {
+    const list = await get('/kpis');
+    $('kpis').innerHTML = `<table><tr><th>KPI</th><th class="num">Value</th><th>Status</th></tr>` + list.map(k => {
+      const v = k.value, arr = v && v.values, val = arr && arr.length ? arr[0].value : (v && v.value != null ? v.value : null);
+      let lvl = 'good', txt = 'OK';
+      if (val == null) { lvl = 'warning'; txt = 'No value'; }
+      else if (hasT(k.warningThreshold) && val >= +k.warningThreshold) { lvl = 'critical'; txt = 'Warning'; }
+      else if (hasT(k.watchingThreshold) && val >= +k.watchingThreshold) { lvl = 'warning'; txt = 'Watching'; }
+      else if (!hasT(k.warningThreshold) && !hasT(k.watchingThreshold)) { lvl = 'good'; txt = 'Info'; }
+      return `<tr><td>${esc(k.label)}<div class="sub">${esc(k.name)}</div></td><td class="num">${val == null ? '-' : fmt(val, 1)}</td><td>${statusBadge(lvl, txt)}</td></tr>`;
+    }).join('') + '</table>';
+  } catch (e) { $('kpis').innerHTML = `<p class="err">The KPI values did not load (${esc(e.message)}). Press Refresh to try again.</p>`; }
+}
+
+function pipeline(p) {
+  if (!p || p.error) { $('pipeTypes').innerHTML = `<p class="err">${esc(p ? p.error : 'No pipeline data.')}</p>`; return; }
+  $('pipeNums').innerHTML = [[fmt(p.totalErrors), 'errors, last ' + Math.round(p.windowHours / 24) + ' days'], [fmt(p.errorTypes.length + (p.moreErrorTypes || 0)), 'error types'],
+    [fmt(p.totalMessages), 'messages handled'], [p.errorRatePct === '' ? '-' : p.errorRatePct + '%', 'error rate']].map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  if (!p.errorTypes.length) { $('pipeTypes').innerHTML = '<p class="muted">No production errors in this window.</p>'; $('pipeComps').innerHTML = ''; return; }
+  const max = Math.max(...p.errorTypes.map(e => e.count));
+  $('pipeTypes').innerHTML = `<table><tr><th>Error type</th><th class="num">Count</th><th class="num">Share</th></tr>` +
+    p.errorTypes.map(e => `<tr><td class="etype"><span title="${esc(e.example)}">${esc(e.errorType)}</span><div class="sub">${esc(e.component)}, last seen ${esc(String(e.lastSeen).slice(5, 16))} UTC${e.visualTrace ? ` <a href="${esc(e.visualTrace)}" target="_blank" rel="noopener">Visual Trace</a>` : ''}</div></td>` +
+      `<td class="num" style="white-space:nowrap"><span class="cbar" style="width:${Math.max(3, 60 * e.count / max)}px"></span>${fmt(e.count)}</td><td class="num">${fmt(e.pctOfErrors, 1)}%</td></tr>`).join('') + '</table>';
+  $('pipeComps').innerHTML = `<table><tr><th>Component</th><th class="num">Errors</th><th class="num">Error types</th><th class="num">Messages</th><th class="num">Error rate</th></tr>` +
+    p.components.map(c => `<tr><td>${esc(c.component)}</td><td class="num">${fmt(c.errors)}</td><td class="num">${fmt(c.errorTypes)}</td><td class="num">${fmt(c.messages)}</td><td class="num">${c.errorRatePct === '' ? '-' : fmt(c.errorRatePct, 1) + '%'}</td></tr>`).join('') + '</table>';
+}
+
+function readiness(r) {
+  if (!r) return;
+  const lv = {'Short': 'critical', 'At risk': 'serious', 'Depends on deliveries': 'warning', 'Covered': 'good'};
+  const txt = {'Short': 'Cannot pack', 'At risk': 'Waiting on overdue shipments', 'Depends on deliveries': 'Waiting on deliveries', 'Covered': 'Stock covers it'};
+  $('readyHint').textContent = `Every open store order that ships by ${day(r.until)}, broken down through each basket's recipe, against usable stock (nothing that expires within ${r.minShelfLifeDays} days) and the supply shipments still on the way. A shipment that is already overdue is counted as arriving today, which is the kindest assumption.`;
+  $('readyBaskets').innerHTML = r.baskets.map(b => `<div class="basket" style="--edge:var(--${lv[b.status] || 'warning'})"><div class="n">${esc(b.basketName)}</div>${statusBadge(lv[b.status] || 'warning', txt[b.status] || b.status)}
+      ${b.status === 'Covered' ? `<div class="cnt">${fmt(b.basketsOrdered)} baskets ordered</div>`
+        : `<div class="why">Needs ${esc(b.becauseOf.map(x => x.itemName).join(' and '))}</div><div class="cnt">${fmt(b.ordersAffected)} store orders affected${b.from ? ', from ' + day(b.from) : ''}</div>`}</div>`).join('');
+  $('readyItems').innerHTML = `<table><tr><th>Ingredient</th><th>Status</th><th>Usable stock against need</th><th class="num">On the way</th><th>Stock alone lasts</th><th>Waiting on</th></tr>` +
+    r.ingredients.map(g => `<tr><td>${esc(g.itemName)}</td><td>${statusBadge(lv[g.status] || 'warning', g.status)}</td><td style="white-space:nowrap"><span class="meter"><i style="width:${Math.min(100, 100 * g.usableStock / Math.max(1, g.neededNextDays))}%"></i></span>${fmt(g.usableStock)} of ${fmt(g.neededNextDays)}</td><td class="num">${fmt(g.incomingNextDays)}</td><td style="white-space:nowrap">${esc(g.shortToday ? 'not through today' : g.stockLastsUntil ? 'until ' + day(g.stockLastsUntil) : (g.status === 'Covered' ? 'the whole period' : '-'))}</td>` +
+      `<td>${g.dependsOn.map(d => `${esc(d.supplier)}, ${fmt(d.quantity)} units, ETA ${day(d.eta)}${d.risk ? ' <b>' + esc(d.risk.replace(/ \(.*/, '')) + '</b>' : ''} <span class="muted">(${esc(d.supplierOnTimePct)}% on time)</span>`).join('<br>') || '-'}</td></tr>`).join('') + '</table>';
+}
+
+function lotForm(b) {
+  const sel = $('lotItem');
+  sel.innerHTML = b.packFirst.map(p => `<option value="${esc(p.item)}">${esc(p.itemName)} (${esc(p.item)})</option>`).join('');
+  $('lotDate').value = b.asOf;
+}
+
+async function findLot(e) {
+  e && e.preventDefault();
+  const q = new URLSearchParams({item: $('lotItem').value, asOf: $('lotDate').value, minDays: $('lotDays').value});
+  if ($('lotQty').value) q.set('qty', $('lotQty').value);
+  try {
+    const r = await (await fetch(API + '/lots/next?' + q)).json();
+    if (r.error) { $('lotResult').innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
+    const n = r.nextLot;
+    let html = n ? `<div class="big">Pack lot ${esc(n.lotId.slice(0, 8))} first</div><div>${fmt(n.quantity)} ${esc(n.uom || '')} at ${esc(n.location)}, expires <b>${esc(n.expirationDate)}</b>, ${n.daysToExpiry} days after ${esc(r.asOf)}</div>`
+      : `<div class="big err">Nothing can ship</div><div>${esc(r.message)}</div>`;
+    html += `<div class="muted" style="margin-top:6px">${esc(r.rule)}</div>`;
+    if (r.pickPlan) html += `<div style="margin-top:8px"><b>Pick plan for ${fmt(r.requestedQuantity)}:</b> ` + r.pickPlan.map(p => `${fmt(p.pick)} from lot ${esc(p.lotId.slice(0, 8))} (expires ${esc(p.expirationDate)})`).join('; ') + (r.shortfall ? ` <span class="err">Short by ${fmt(r.shortfall)}.</span>` : '') + '</div>';
+    if (r.skippedLots.length) html += `<details><summary>${r.skippedLots.length} lots skipped, and why</summary><table><tr><th>Lot</th><th class="num">Qty</th><th>Expires</th><th>Why</th></tr>` +
+      r.skippedLots.map(s => `<tr><td>${esc(s.lotId.slice(0, 8))}</td><td class="num">${fmt(s.quantity)}</td><td>${esc(s.expirationDate)}</td><td>${esc(s.reason)}</td></tr>`).join('') + '</table></details>';
+    $('lotResult').className = 'result'; $('lotResult').innerHTML = html;
+  } catch (err) { $('lotResult').innerHTML = `<span class="err">The lot lookup did not answer (${esc(err.message)}). Try again.</span>`; }
+}
+
+function render(b) {
+  $('subtitle').textContent = `CrunchCo Distribution Center. Orders and stock: snapshot of ${day(b.asOf)}. Weather: live${b.todayName ? ', ' + b.todayName : ''}.`;
+  $('generated').textContent = 'Updated ' + b.generatedAt.slice(11, 16) + ' UTC';
+  briefing(b); tiles(b); actions(b.actions, b.asOf); suppliers(b.suppliers); atRisk(b.atRiskShipments); humidity(b.humidity);
+  inventory(b.inventory); lateOrders(b.lateOrders); revenue(b.revenueByBasket); pipeline(b.pipeline); readiness(b.readiness);
+}
+async function load() {
+  try {
+    const b = last = await get('/briefing');
+    render(b);
+    if (!$('lotItem').options.length) { lotForm(b); $('lotItem').value = 'PART004'; findLot(); }
+    kpis();
+  } catch (e) {
+    $('headline').textContent = 'The briefing did not load.';
+    $('rest').textContent = `${e.message}. Check that the SCO container is running, then press Refresh.`;
+  }
+}
+$('lotForm').addEventListener('submit', findLot);
+$('refresh').addEventListener('click', load);
+$('print').addEventListener('click', () => { actions.open = true; last && render(last); print(); });
+$('moreActions').addEventListener('click', () => { actions.open = true; last && render(last); });
+$('poll').addEventListener('click', async () => {
+  $('pollMsg').textContent = 'Checking the weather';
+  try { const r = await (await fetch(API + '/humidity/poll', {method: 'POST'})).json(); $('pollMsg').textContent = `${r.sent} readings from ${r.source}`; load(); }
+  catch (e) { $('pollMsg').textContent = 'The weather check failed: ' + e.message; }
+});
+addEventListener('resize', () => { clearTimeout(window._rt); window._rt = setTimeout(() => last && render(last), 250); });
+// highlight the section being read in the jump bar
+const links = [...document.querySelectorAll('nav.jump a')], secs = [...document.querySelectorAll('main section')];
+function spy() {
+  let cur = secs[0];
+  for (const sec of secs) if (sec.getBoundingClientRect().top <= 140) cur = sec;
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
+  links.forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + cur.id));
+}
+addEventListener('scroll', spy, {passive: true}); spy();
+load();
+</script>
+</body>
+</html>

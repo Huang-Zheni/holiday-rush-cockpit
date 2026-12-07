@@ -1,0 +1,12 @@
+zn "%SYS"
+do ##class(Security.Users).UnExpireUserPasswords("*")
+write !,"SC namespace exists: ",##class(%SYS.Namespace).Exists("SC"),!
+// IPM (package manager); the app installs without it if the registry cannot be reached
+set ipm=0
+try { do ##class(%SYS.Python).Import("urllib.request").urlretrieve("https://pm.community.intersystems.com/packages/zpm/latest/installer","/tmp/zpm.xml") set ipm=$system.OBJ.Load("/tmp/zpm.xml","ck") if ipm { zpm "enable -community" } } catch e { write !,"IPM download failed: ",e.DisplayString(),! }
+zn "SC"
+set done=0
+if ipm { try { zpm "load /home/irisowner/hrc -v" set done=##class(%File).Exists(##class(%File).ManagerDirectory()_"holidayrush/install-log.json") } catch e { write !,"IPM load failed: ",e.DisplayString(),! } }
+if 'done { do $system.OBJ.LoadDir("/home/irisowner/hrc/src","ck",,1) set log=##class(HRC.Setup.Installer).Install("/home/irisowner/hrc") do ##class(HRC.Tests).WriteFile("/home/irisowner/hrc/install-log.json",log.%ToJSON()) }
+write !,"Holiday Rush Cockpit build done (ipm=",ipm,")",!
+halt

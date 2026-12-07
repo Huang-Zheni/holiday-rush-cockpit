@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Export generator="Cache" version="25">
+  <Document name="holiday-rush-cockpit.ZPM">
+    <Module>
+      <Name>holiday-rush-cockpit</Name>
+      <Version>1.0.0</Version>
+      <Description>Monday-morning cockpit for a holiday warehouse on InterSystems Supply Chain Orchestrator: supplier on-time KPI, next-expiring-lot API, humidity alerts from live weather and zone sensors, and a warehouse dashboard.</Description>
+      <Keywords>supply chain,SCO,KPI,IRIS BI,REST,embedded python,interoperability</Keywords>
+      <Author>
+        <CopyrightDate>2026</CopyrightDate>
+        <License>MIT</License>
+      </Author>
+      <Packaging>module</Packaging>
+      <SystemRequirements Interoperability="enabled"/>
+      <SourcesRoot>src</SourcesRoot>
+      <Resource Name="HRC.PKG"/>
+      <Invoke Class="HRC.Setup.Installer" Method="InstallFromIPM" Phase="Activate" When="After">
+        <Arg>${root}</Arg>
+      </Invoke>
+    </Module>
+  </Document>
+</Export>

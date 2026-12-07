@@ -1,0 +1,7 @@
+.git
+*.md
+!README.md
+install-log.json
+out/
+bi/
+docs/

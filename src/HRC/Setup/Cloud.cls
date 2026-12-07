@@ -1,15 +1,16 @@
 /// Start-up method for a public deployment such as InterSystems Developer Cloud
 /// (init method <code>SC:##class(HRC.Setup.Cloud).Init()</code>).
-/// <p>The image ships with the Community Edition default password. When the variable
-/// <code>HRC_ADMIN_PASSWORD</code> is set, the administrator accounts get that password, so the
-/// Management Portal of a public demo is not open with <code>_SYSTEM</code> / <code>SYS</code>.
-/// The cockpit page and its REST API do not need a login and keep working.</p>
+/// <p>The image ships with the Community Edition default password. So that the Management Portal of a
+/// public demo is not open with <code>_SYSTEM</code> / <code>SYS</code>, the administrator accounts get a new password:
+/// the value of the variable <code>HRC_ADMIN_PASSWORD</code>, or, with <code>HRC_LOCK_ADMIN=1</code>, a random one
+/// that is not stored or shown anywhere. The cockpit page and its REST API do not need a login and keep working.</p>
 Class HRC.Setup.Cloud
 {
 
 ClassMethod Init() As %Status
 {
     set pw = $system.Util.GetEnviron("HRC_ADMIN_PASSWORD")
+    set:(pw="")&&($system.Util.GetEnviron("HRC_LOCK_ADMIN")=1) pw = $translate($system.Encryption.Base64Encode($system.Encryption.GenCryptRand(24)), "+/=", "xyz")
     quit:pw="" $$$OK
     set ns = $namespace, sc = $$$OK
     try {

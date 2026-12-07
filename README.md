@@ -143,12 +143,21 @@ To refresh the report against your container: install the [InterSystems IRIS ODB
 
 ## Install with IPM
 
+The package is published in the InterSystems community package registry. In an SCO terminal:
+
 ```
 zn "SC"
+zpm "enable -community"
 zpm "install holiday-rush-cockpit"
 ```
 
-or from a clone: `zpm "load /path/to/holiday-rush-cockpit"`. Needs SCO (namespace `SC`).
+`enable -community` is needed once, because a fresh SCO namespace does not use the community registry yet. From a clone, use `zpm "load /path/to/holiday-rush-cockpit"` instead. Needs SCO (namespace `SC`).
+
+How to check that it worked:
+
+1. `zpm "list"` shows `holiday-rush-cockpit 1.0.0`.
+2. http://localhost:52773/api/holidayrush/v1/selftest answers `all 52 checks passed`.
+3. http://localhost:52773/holidayrush/index.html opens the cockpit.
 
 ## Tests
 

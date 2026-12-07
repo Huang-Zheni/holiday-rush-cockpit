@@ -21,6 +21,8 @@ Try the API: `curl "http://localhost:52773/api/holidayrush/v1/lots/next?item=PAR
 
 ![Holiday Rush Cockpit: the morning briefing and today's list](docs/cockpit.png)
 
+**Watch the 4-minute demo: https://youtu.be/lTroLNMcGSI**
+
 ## What it answers for Sam
 
 On the contest snapshot (2026-12-11) the page opens with one sentence: **6 of 8 baskets can only be packed if shipments that are already overdue show up.** Then:
@@ -81,10 +83,10 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 | IPM | 2 | `module.xml`, published in the community registry: `zpm "install holiday-rush-cockpit"` (see *Install with IPM* for how to check it) |
 | Community Idea implemented | 4 | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772) "error stats visualizer for production": `HRC.Ops.ErrorStats`, cube `HRCProductionErrors`, KPI `HRC_ProductionErrors`, dashboard panel *Data pipeline health* |
 | Online demo | 2 | _link_ |
-| Article on Developer Community | 2 | _link_ |
+| Article on Developer Community | 2 | [Holiday Rush Cockpit: helping Sam decide what to do first on a Monday morning](https://community.intersystems.com/post/holiday-rush-cockpit-helping-sam-decide-what-do-first-monday-morning) |
 | Second article (translation) | 1 | _link_ |
 | Bug reports for SCO | up to 3 | [#35](https://github.com/intersystems-community/sco-bug-reports/issues/35) KPI definitions API accepts `kpiMeasure` in MDX form, then every values call fails with HTTP 500 |
-| YouTube video | 3 | _link_ |
+| YouTube video | 3 | [Holiday Rush Cockpit demo (3:54)](https://youtu.be/lTroLNMcGSI) |
 | Survey | 1 | _to do_ |
 
 

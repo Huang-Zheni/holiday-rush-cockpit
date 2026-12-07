@@ -21,6 +21,8 @@ Try the API: `curl "http://localhost:52773/api/holidayrush/v1/lots/next?item=PAR
 
 ![Holiday Rush Cockpit: the morning briefing and today's list](docs/cockpit.png)
 
+**Try it live: https://holiday-rush-cockpit.developer.iris-cloud.app/holidayrush/index.html** (InterSystems Developer Cloud, no install)
+
 **Watch the 4-minute demo: https://youtu.be/lTroLNMcGSI**
 
 ## Reviewer's three-minute tour
@@ -94,7 +96,7 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 | Docker | 2 | `Dockerfile`, `docker-compose.yml` |
 | IPM | 2 | `module.xml`, published in the community registry: `zpm "install holiday-rush-cockpit"` (see *Install with IPM* for how to check it) |
 | Community Idea implemented | 4 | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772) "error stats visualizer for production": `HRC.Ops.ErrorStats`, cube `HRCProductionErrors`, KPI `HRC_ProductionErrors`, dashboard panel *Data pipeline health* |
-| Online demo | 2 | _requested on InterSystems Developer Cloud, link to follow_ |
+| Online demo | 2 | [Live on InterSystems Developer Cloud](https://holiday-rush-cockpit.developer.iris-cloud.app/holidayrush/index.html) |
 | Article on Developer Community | 2 | [Holiday Rush Cockpit: helping Sam decide what to do first on a Monday morning](https://community.intersystems.com/post/holiday-rush-cockpit-helping-sam-decide-what-do-first-monday-morning) |
 | Second article (translation) | 1 | [Chinese translation: Holiday Rush Cockpit：帮 Sam 决定星期一早上的第一件事](https://cn.community.intersystems.com/node/591475) |
 | Bug reports for SCO | up to 3 | [#35](https://github.com/intersystems-community/sco-bug-reports/issues/35) KPI definitions API accepts `kpiMeasure` in MDX form, then every values call fails with HTTP 500; [#38](https://github.com/intersystems-community/sco-bug-reports/issues/38) Data API pagination: `totalCount` drops to 0 past the last page, and invalid `pageSize`/`pageIndex` answer 200 |

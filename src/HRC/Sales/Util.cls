@@ -59,13 +59,53 @@ ClassMethod OrderField(orderId As %String, field As %String) As %String
     quit $select(rs.%Next():rs.%GetData(1), 1:"")
 }
 
+/// The shipments of every store order, read in one query: ship(orderId, shipmentUid) = $lb(delivered, eta, promised) as $horolog days.
+ClassMethod ShipmentsByOrder(Output ship) [ Internal ]
+{
+    kill ship
+    set sql = "SELECT l.salesOrderId, s.uid, s.deliveredDateTime, s.estimatedTimeOfArrival, s.committedTimeOfArrival, s.requestedTimeOfArrival "_
+              "FROM SC_Data.SalesShipmentLine l JOIN SC_Data.SalesShipment s ON s.uid = l.salesShipmentId"
+    set rs = ##class(%SQL.Statement).%ExecDirect(, sql)
+    while rs.%Next() {
+        set o = rs.%Get("salesOrderId"), u = rs.%Get("uid")
+        continue:(o="")||(u="")
+        set promised = ##class(HRC.Util.Config).ToH($select(rs.%Get("committedTimeOfArrival")'="":rs.%Get("committedTimeOfArrival"), 1:rs.%Get("requestedTimeOfArrival")))
+        set ship(o, u) = $listbuild(##class(HRC.Util.Config).ToH(rs.%Get("deliveredDateTime")), ##class(HRC.Util.Config).ToH(rs.%Get("estimatedTimeOfArrival")), promised)
+    }
+}
+
+/// Same rule as OrderLateStatus, on shipments already read by ShipmentsByOrder.
+ClassMethod StatusFrom(ByRef ship, orderId As %String, orderStatus As %String, committedShipDate As %String, asOfH As %Integer) As %String [ Internal ]
+{
+    set late = "", shipments = 0, u = ""
+    for { set u = $order(ship(orderId, u), 1, row) quit:u=""
+        set shipments = shipments + 1
+        set del = $list(row, 1), eta = $list(row, 2), promised = $list(row, 3)
+        continue:promised=""
+        if del '= "" {
+            if del > promised set late = "Late - Delivered"
+        } else {
+            if (eta '= "") && (eta > promised) && (late = "") set late = "Late - In Transit"
+        }
+    }
+    quit:late'="" late
+    if shipments = 0 {
+        set cs = ##class(HRC.Util.Config).ToH(committedShipDate)
+        if (orderStatus '= "Closed") && (cs '= "") && (cs < asOfH) quit "Late - Not Shipped"
+        quit "Open"
+    }
+    quit "On Time"
+}
+
 /// Late store orders (up to max), worst first, for the dashboard and the briefing.
 ClassMethod LateOrders(max As %Integer = 50) As %DynamicObject
 {
     set out = [], counts = {}, total = 0
+    set asOfH = ##class(HRC.Util.Config).ToH(##class(HRC.Util.Config).AsOf())
+    do ..ShipmentsByOrder(.ship)
     set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT uid, customerId, orderStatus, orderValue, committedShipDate, committedDeliveryDate FROM SC_Data.SalesOrder ORDER BY committedDeliveryDate")
     while rs.%Next() {
-        set st = ..OrderLateStatus(rs.%Get("uid"), rs.%Get("orderStatus"), rs.%Get("committedShipDate"))
+        set st = ..StatusFrom(.ship, rs.%Get("uid"), rs.%Get("orderStatus"), rs.%Get("committedShipDate"), asOfH)
         continue:$extract(st, 1, 4)'="Late"
         do counts.%Set(st, counts.%Get(st) + 1)
         // delivered late is history: counted, but not listed as something to act on

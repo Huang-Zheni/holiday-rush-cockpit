@@ -3,8 +3,9 @@
 Class HRC.Tests
 {
 
-ClassMethod Run(outDir As %String = "", apiBase As %String = "http://webgateway/api/holidayrush/v1") As %Integer
+ClassMethod Run(outDir As %String = "", apiBase As %String = "") As %Integer
 {
+    set:apiBase="" apiBase = ..ApiBase()
     set results = [], details = {}
     // 1. data
     set counts = ##class(HRC.Setup.DataLoader).Counts(), details.counts = counts
@@ -159,6 +160,19 @@ ClassMethod CubeCount(cube As %String) As %Integer
         set n = +rs.%GetOrdinalValue()
     } catch e { set n = -1 }
     quit n
+}
+
+/// Where the REST API answers from inside the container: the built-in web server on port 52773
+/// (one-container deployments such as Developer Cloud, or an IPM install), else the Web Gateway container of docker-compose.yml.
+ClassMethod ApiBase() As %String
+{
+    set base = "http://webgateway/api/holidayrush/v1"
+    try {
+        set req = ##class(%Net.HttpRequest).%New(), req.Server = "localhost", req.Port = 52773, req.Timeout = 5
+        set sc = req.Get("/api/holidayrush/v1/")
+        set:($$$ISOK(sc)&&(req.HttpResponse.StatusCode=200)) base = "http://localhost:52773/api/holidayrush/v1"
+    } catch e { }
+    quit base
 }
 
 ClassMethod HttpGet(url As %String, Output body As %String) As %Integer

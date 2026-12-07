@@ -177,11 +177,11 @@ zn "SC"
 zpm "install holiday-rush-cockpit"
 ```
 
-The first three lines install the IPM client. `enable -community` must run in `%SYS`: it points every namespace, `SC` included, at the community registry. In `SC` itself the command fails, because SCO ships its own IPM modules there. We checked this sequence on a fresh `supplychainorchestrator-community:2026.1-1.7.3` container: `holiday-rush-cockpit 1.1.0` installs, loads the data, builds the cubes and creates the KPIs. From a clone, use `zpm "load /path/to/holiday-rush-cockpit"` in `SC` instead of the last line.
+The first three lines install the IPM client. `enable -community` must run in `%SYS`: it points every namespace, `SC` included, at the community registry. In `SC` itself the command fails, because SCO ships its own IPM modules there. We checked this sequence on a fresh `supplychainorchestrator-community:2026.1-1.7.3` container: the package installs, loads the data, builds the cubes and creates the KPIs. From a clone, use `zpm "load /path/to/holiday-rush-cockpit"` in `SC` instead of the last line.
 
 How to check that it worked:
 
-1. `zpm "list"` shows `holiday-rush-cockpit 1.1.0`.
+1. `zpm "list"` shows `holiday-rush-cockpit 1.1.1`.
 2. http://localhost:52773/api/holidayrush/v1/selftest answers `all 65 checks passed` (through a web gateway on port 52773, as in the SCO quick-start).
 3. http://localhost:52773/holidayrush/index.html opens the cockpit.
 

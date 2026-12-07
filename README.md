@@ -23,6 +23,16 @@ Try the API: `curl "http://localhost:52773/api/holidayrush/v1/lots/next?item=PAR
 
 **Watch the 4-minute demo: https://youtu.be/lTroLNMcGSI**
 
+## Reviewer's three-minute tour
+
+If you only have three minutes, look at these three things in the cockpit (http://localhost:52773/holidayrush/index.html):
+
+1. **The top of the page answers "what do I do first?"** One sentence written from the data, six numbers, and *Today's list*, ranked. Tick the Loading Dock humidity line: the note says which SCO Issue it closed (Tasks 3 and 4).
+2. **Baskets > How late can deliveries be?** Candy canes have no slack: one day late and 223 store orders are hit. Gingerbread can wait 7 days. This links Task 1 (late suppliers) and Task 2 (usable stock) to the store orders Sam has to ship.
+3. **The self-test link at the bottom of the page** runs 65 checks in about 20 seconds, from data counts to every KPI through SCO's engine.
+
+Everything else is listed below: the [five-minute walkthrough](#five-minute-walkthrough-be-sam-on-monday-morning), [the four contest tasks](#the-four-contest-tasks), the [bonus points](#bonus-points) with links, and the [REST API](#rest-api-apiholidayrushv1).
+
 ## What it answers for Sam
 
 On the contest snapshot (2026-12-11) the page opens with one sentence: **6 of 8 baskets can only be packed if shipments that are already overdue show up.** Then:

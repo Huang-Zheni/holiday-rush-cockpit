@@ -87,7 +87,7 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 | Online demo | 2 | _requested on InterSystems Developer Cloud, link to follow_ |
 | Article on Developer Community | 2 | [Holiday Rush Cockpit: helping Sam decide what to do first on a Monday morning](https://community.intersystems.com/post/holiday-rush-cockpit-helping-sam-decide-what-do-first-monday-morning) |
 | Second article (translation) | 1 | _link_ |
-| Bug reports for SCO | up to 3 | [#35](https://github.com/intersystems-community/sco-bug-reports/issues/35) KPI definitions API accepts `kpiMeasure` in MDX form, then every values call fails with HTTP 500 |
+| Bug reports for SCO | up to 3 | [#35](https://github.com/intersystems-community/sco-bug-reports/issues/35) KPI definitions API accepts `kpiMeasure` in MDX form, then every values call fails with HTTP 500; [#38](https://github.com/intersystems-community/sco-bug-reports/issues/38) Data API pagination: `totalCount` drops to 0 past the last page, and invalid `pageSize`/`pageIndex` answer 200 |
 | YouTube video | 3 | [Holiday Rush Cockpit demo (3:54)](https://youtu.be/lTroLNMcGSI) |
 | Survey | 1 | Completed on 2026-12-07 ([SCO contest questionnaire](https://forms.cloud.microsoft/r/AGuRKF5Jpn)) |
 

@@ -3,7 +3,7 @@
   <Document name="holiday-rush-cockpit.ZPM">
     <Module>
       <Name>holiday-rush-cockpit</Name>
-      <Version>1.0.0</Version>
+      <Version>1.1.0</Version>
       <Description>Monday-morning cockpit for a holiday warehouse on InterSystems Supply Chain Orchestrator: supplier on-time KPI, next-expiring-lot API, humidity alerts from live weather and zone sensors, and a warehouse dashboard.</Description>
       <Keywords>supply chain,SCO,KPI,IRIS BI,REST,embedded python,interoperability</Keywords>
       <Author>

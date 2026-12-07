@@ -45,7 +45,7 @@ Each of those becomes a line on **today's list**, ranked, that Sam ticks off.
 Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Each step says what to do, what you should see, and which part of the contest it shows.
 
 1. **Read the top sentence.** It is written from the data every time the page loads: *6 of 8 baskets can only be packed if shipments that are already overdue show up.* Below it, six numbers, red when Sam should act now.
-2. **Work through Today's list.** Find the humidity line for the Loading Dock and tick it. The tick closes the SCO Issue behind it (the note under the line says so); untick it and the Issue opens again. Check it in SCO: `curl -u _SYSTEM:SYS http://localhost:52773/api/SC/scdata/v1/issues/<issue id shown on the line>`. *(Task 3, Issue Management)*
+2. **Work through Today's list.** Find the humidity line for the Loading Dock and tick it. The tick closes the SCO Issue behind it (the note under the line names it, for example *SCO issue HRC-HUM-LOADING-DOCK-20261210 closed*); untick it and the Issue opens again. Check it in SCO: `curl -u _SYSTEM:SYS http://localhost:52773/api/SC/scdata/v1/issues/HRC-HUM-LOADING-DOCK-20261210`. *(Task 3, Issue Management)*
 3. **Baskets: can we pack the next three weeks?** Candy canes: 70 usable, 481 needed, not enough even for today's orders, and the rest sits on two overdue shipments.
 4. **How late can deliveries be?** Under the baskets, every open delivery is moved 1, 2, 3... days later and the balance is checked again. Candy canes have no slack: if deliveries slip even one day, they run out today and 223 store orders are hit. Gingerbread cookies can wait 7 days, chocolate Santas 11. Switch *If every delivery comes* to 14 days late to see three ingredients run out. The line below says that no single supplier can break the plan on its own, and *One delivery at a time* shows why: each shipment alone is covered by the others.
 5. **Suppliers.** North Pole Confections is the weakest at 55.6% on time; *Shipments to chase* lists the open shipments already past their promised day. The numbers come from SCO's KPI engine: `curl -u _SYSTEM:SYS http://localhost:52773/api/SC/scbi/v1/kpi/values/HRC_SupplierLateDelivery`. *(Task 1)*
@@ -78,13 +78,13 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 
 | Bonus | Points | Where |
 |---|---|---|
-| Own dataset | 3 | `data/zone-sensors.csv` (warehouse zone humidity) + live Open-Meteo weather |
+| Own dataset | 3 | `data/zone-sensors.csv`: hourly humidity and temperature for 4 warehouse zones (Nov 20 – Dec 11, generator in `tools/`), plus live Open-Meteo weather. Each reading is keyed by the SCO location (`SC_Data.Location.uid`, `LOC-WARE-001`), the weather is fetched for that location's coordinates, and readings over the limit raise `SC_Data.Issue` records |
 | Business Intelligence Visualization | 3 | Power BI report on SCO data: [`bi/HolidayRushCockpit.pbix`](bi/HolidayRushCockpit.pbix), connected with the InterSystems IRIS connector to the `HRC_BI` tables (see *Power BI* above) |
 | Embedded Python | 3 | `HRC.Setup.DataLoader`, `HRC.Weather.Fetch` |
 | Docker | 2 | `Dockerfile`, `docker-compose.yml` |
 | IPM | 2 | `module.xml`, published in the community registry: `zpm "install holiday-rush-cockpit"` (see *Install with IPM* for how to check it) |
 | Community Idea implemented | 4 | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772) "error stats visualizer for production": `HRC.Ops.ErrorStats`, cube `HRCProductionErrors`, KPI `HRC_ProductionErrors`, dashboard panel *Data pipeline health* |
-| Online demo | 2 | _link_ |
+| Online demo | 2 | _requested on InterSystems Developer Cloud, link to follow_ |
 | Article on Developer Community | 2 | [Holiday Rush Cockpit: helping Sam decide what to do first on a Monday morning](https://community.intersystems.com/post/holiday-rush-cockpit-helping-sam-decide-what-do-first-monday-morning) |
 | Second article (translation) | 1 | _link_ |
 | Bug reports for SCO | up to 3 | [#35](https://github.com/intersystems-community/sco-bug-reports/issues/35) KPI definitions API accepts `kpiMeasure` in MDX form, then every values call fails with HTTP 500 |
@@ -136,7 +136,7 @@ SC_Data (CrunchCo) ─> cubes ─> SCO KPIs ─┐
 ```
 
 - `src/HRC/Lots/Picker.cls`: FEFO lot selection (first-expired, first-out) with a shelf-life cut-off
-- `src/HRC/Cube/*`: five IRIS BI cubes on SCO data and our humidity table
+- `src/HRC/Cube/*`: six IRIS BI cubes on SCO data, our humidity table and the production event log
 - `src/HRC/KPI/Setup.cls`: KPI definitions created through SCO's KPI API
 - `src/HRC/Weather/*`: interoperability pipeline, Open-Meteo client (Embedded Python), alert rules
 - `src/HRC/Briefing.cls`: turns the numbers into ranked actions for Sam
@@ -166,20 +166,23 @@ To refresh the report against your container: install the [InterSystems IRIS ODB
 
 ## Install with IPM
 
-The package is published in the InterSystems community package registry. In an SCO terminal:
+The package is published in the InterSystems community package registry. On a plain SCO Community Edition container, open a terminal (`iris session IRIS`) and run:
 
 ```
-zn "SC"
+zn "%SYS"
+do ##class(%SYS.Python).Import("urllib.request").urlretrieve("https://pm.community.intersystems.com/packages/zpm/latest/installer","/tmp/zpm.xml")
+do $system.OBJ.Load("/tmp/zpm.xml","ck")
 zpm "enable -community"
+zn "SC"
 zpm "install holiday-rush-cockpit"
 ```
 
-`enable -community` is needed once, because a fresh SCO namespace does not use the community registry yet. From a clone, use `zpm "load /path/to/holiday-rush-cockpit"` instead. Needs SCO (namespace `SC`).
+The first three lines install the IPM client. `enable -community` must run in `%SYS`: it points every namespace, `SC` included, at the community registry. In `SC` itself the command fails, because SCO ships its own IPM modules there. We checked this sequence on a fresh `supplychainorchestrator-community:2026.1-1.7.3` container: `holiday-rush-cockpit 1.1.0` installs, loads the data, builds the cubes and creates the KPIs. From a clone, use `zpm "load /path/to/holiday-rush-cockpit"` in `SC` instead of the last line.
 
 How to check that it worked:
 
-1. `zpm "list"` shows `holiday-rush-cockpit 1.0.0`.
-2. http://localhost:52773/api/holidayrush/v1/selftest answers `all 65 checks passed`.
+1. `zpm "list"` shows `holiday-rush-cockpit 1.1.0`.
+2. http://localhost:52773/api/holidayrush/v1/selftest answers `all 65 checks passed` (through a web gateway on port 52773, as in the SCO quick-start).
 3. http://localhost:52773/holidayrush/index.html opens the cockpit.
 
 ## Tests

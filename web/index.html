@@ -417,7 +417,7 @@ function actions(list, asOf) {
     $('doneFill').style.width = (list.length ? 100 * n / list.length : 0) + '%';
   };
   $('actions').innerHTML = list.length ? list.map((a, i) => `<li class="${isDone(a) ? 'is-done' : ''}"><div><div class="t">${esc(a.title)}</div><div class="d">${esc(a.detail)}</div>
-      <div class="meta">${statusBadge(...(lv[a.priority] || lv.medium))}<a href="#${SECTION[a.area] || 'today'}">${esc(a.area)}</a>${a.closesIssue ? `<span class="note-issue">${isDone(a) ? 'Issue closed in SCO' : 'Ticking this closes the issue in SCO'}</span>` : ''}</div></div>
+      <div class="meta">${statusBadge(...(lv[a.priority] || lv.medium))}<a href="#${SECTION[a.area] || 'today'}">${esc(a.area)}</a>${a.closesIssue ? `<span class="note-issue">${isDone(a) ? 'SCO issue ' + esc(a.ref || '') + ' closed' : 'Ticking this closes SCO issue ' + esc(a.ref || '')}</span>` : ''}</div></div>
       <label class="done"><input type="checkbox" data-i="${i}" ${isDone(a) ? 'checked' : ''}> Done</label></li>`).join('')
     : '<li><div><div class="t">Nothing urgent.</div><div class="d">Enjoy the coffee, and check back after the next deliveries.</div></div><span></span></li>';
   const LIMIT = 8, extra = list.length - LIMIT;
@@ -431,7 +431,7 @@ function actions(list, asOf) {
       const r = await fetch(API + '/actions/done', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({area: a.area, ref: a.ref || '', title: a.title, done: c.checked})});
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json(); delete local[a.key]; store.set(key, local);
-      if (note) note.textContent = j.issueStatus === 'closed' ? 'Issue closed in SCO' : j.issueStatus === 'open' ? 'Issue reopened in SCO' : 'The issue did not change: ' + (j.issueStatus || 'no answer');
+      if (note) note.textContent = j.issueStatus === 'closed' ? 'SCO issue ' + (j.issue || a.ref) + ' closed' : j.issueStatus === 'open' ? 'SCO issue ' + (j.issue || a.ref) + ' reopened' : 'The issue did not change: ' + (j.issueStatus || 'no answer');
     } catch (e) {
       if (c.checked) local[a.key] = 1; else delete local[a.key]; store.set(key, local);
       if (note) note.textContent = 'Saved on this computer only; SCO did not answer.';

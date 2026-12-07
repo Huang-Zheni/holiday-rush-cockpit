@@ -13,6 +13,8 @@ docker compose up -d --build
 
 Open **http://localhost:52773/holidayrush/index.html** (first build takes a few minutes; it loads the CrunchCo data, builds the cubes and creates the KPIs inside the image).
 
+Or, after the clone, double-click **`start-windows.cmd`** (Windows) or run `sh start.sh` (macOS, Linux): it checks that Docker is running, builds and starts, waits until the cockpit answers, and opens it in your browser.
+
 Try the API: `curl "http://localhost:52773/api/holidayrush/v1/lots/next?item=PART004"`
 
 > Ports 52773 and 1972 must be free. If the SCO quick-start (`sco-ce-setup`) is running, stop it first: `docker compose -f sco-ce-setup/docker-compose.yml stop`.
@@ -36,6 +38,19 @@ Each of those becomes a line on **today's list**, ranked, that Sam ticks off.
 | ![Can we pack the next three weeks?](docs/cockpit-baskets.png) | ![Humidity zones, forecast and SCO issues](docs/cockpit-humidity.png) |
 | ![Suppliers and shipments to chase](docs/cockpit-suppliers.png) | ![SCO KPIs and data pipeline health](docs/cockpit-system.png) |
 
+## Five-minute walkthrough: be Sam on Monday morning
+
+Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Each step says what to do, what you should see, and which part of the contest it shows.
+
+1. **Read the top sentence.** It is written from the data every time the page loads: *6 of 8 baskets can only be packed if shipments that are already overdue show up.* Below it, six numbers, red when Sam should act now.
+2. **Work through Today's list.** Find the humidity line for the Loading Dock and tick it. The tick closes the SCO Issue behind it (the note under the line says so); untick it and the Issue opens again. Check it in SCO: `curl -u _SYSTEM:SYS http://localhost:52773/api/SC/scdata/v1/issues/<issue id shown on the line>`. *(Task 3, Issue Management)*
+3. **Baskets: can we pack the next three weeks?** Candy canes: 70 usable, 481 needed, not enough even for today's orders, and the rest sits on two overdue shipments.
+4. **How late can deliveries be?** Under the baskets, every open delivery is moved 1, 2, 3... days later and the balance is checked again. Candy canes have no slack: if deliveries slip even one day, they run out today and 223 store orders are hit. Gingerbread cookies can wait 7 days, chocolate Santas 11. Switch *If every delivery comes* to 14 days late to see three ingredients run out. The line below says that no single supplier can break the plan on its own, and *One delivery at a time* shows why: each shipment alone is covered by the others.
+5. **Suppliers.** North Pole Confections is the weakest at 55.6% on time; *Shipments to chase* lists the open shipments already past their promised day. The numbers come from SCO's KPI engine: `curl -u _SYSTEM:SYS http://localhost:52773/api/SC/scbi/v1/kpi/values/HRC_SupplierLateDelivery`. *(Task 1)*
+6. **Stock: which lot goes out first?** The lookup is already filled in for Gingerbread Cookies. Open *lots skipped, and why* to see the expired lots and the lots that would expire on the store shelf. Same thing from the API: `curl "http://localhost:52773/api/holidayrush/v1/lots/next?item=gingerbread&qty=150"`. *(Task 2)*
+7. **Humidity: send a sensor file with bad lines.** `docker compose cp data/inbox-samples/zone-sensors-gateway-20261211.csv sco:/usr/irissys/mgr/holidayrush/inbox/`, wait a few seconds and press Refresh. The good lines appear in the zone readings; the bad ones appear in *System > Data pipeline health*, grouped by error type with a link to the Visual Trace. *(Task 3, Community Idea DPI-I-772)*
+8. **System.** Every KPI value as SCO's KPI engine computes it, and *Run the self-test* at the bottom of the page. *(Task 4)*
+
 ## The four contest tasks
 
 | Task | What we built | SCO features used |
@@ -51,6 +66,7 @@ Each of those becomes a line on **today's list**, ranked, that Sam ticks off.
 |---|---|---|
 | **A list Sam can work through** | Today's list is ranked, shared and tickable. Ticks are stored in IRIS, so the office PC and the tablet on the floor show the same list. Ticking a humidity action **closes the SCO Issue** with a resolution note, and taking the tick back reopens it. | Issue Management |
 | **Basket readiness** | Open store orders are exploded through the bill of materials into ingredient needs per day, and checked against usable stock (the shelf-life rule of Task 2) and the shipments still on the way. This is what connects a late supplier to the store orders it puts at risk. | SC_Data BOM, ProductInventory, SupplyShipment, SalesOrder |
+| **How late can deliveries be?** | A stress test on the basket readiness. All open deliveries are moved 1, 2, 3... days later together; the first delay at which an ingredient runs out is its slack, with the date and the store orders hit. It also moves every delivery 3, 7 or 14 days, checks whether any single supplier failing would leave an ingredient short, and, one shipment at a time, what a delay or a missing shipment changes. So Sam knows not only whom to call, but how much time is left. `GET /supply/slack`, `GET /supply/impact`, `GET /supply/whatif`. | SupplyShipment, SalesOrder, BOM, ProductInventory |
 | **Data pipeline health** | Community Idea [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772): production errors grouped by error type, with count, share, last seen and a Visual Trace link. Cube `HRCProductionErrors`, KPI `HRC_ProductionErrors`. | Interoperability Event Log, IRIS BI, Business KPI |
 | **Power BI report** | The same numbers in an external BI tool, see below. | SQL (ODBC) |
 
@@ -62,12 +78,12 @@ Each of those becomes a line on **today's list**, ranked, that Sam ticks off.
 | Business Intelligence Visualization | 3 | Power BI report on SCO data: [`bi/HolidayRushCockpit.pbix`](bi/HolidayRushCockpit.pbix), connected with the InterSystems IRIS connector to the `HRC_BI` tables (see *Power BI* above) |
 | Embedded Python | 3 | `HRC.Setup.DataLoader`, `HRC.Weather.Fetch` |
 | Docker | 2 | `Dockerfile`, `docker-compose.yml` |
-| IPM | 2 | `module.xml` |
+| IPM | 2 | `module.xml`, published in the community registry: `zpm "install holiday-rush-cockpit"` (see *Install with IPM* for how to check it) |
 | Community Idea implemented | 4 | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772) "error stats visualizer for production": `HRC.Ops.ErrorStats`, cube `HRCProductionErrors`, KPI `HRC_ProductionErrors`, dashboard panel *Data pipeline health* |
 | Online demo | 2 | _link_ |
 | Article on Developer Community | 2 | _link_ |
 | Second article (translation) | 1 | _link_ |
-| Bug reports for SCO | up to 3 | _links_ |
+| Bug reports for SCO | up to 3 | [#35](https://github.com/intersystems-community/sco-bug-reports/issues/35) KPI definitions API accepts `kpiMeasure` in MDX form, then every values call fails with HTTP 500 |
 | YouTube video | 3 | _link_ |
 | Survey | 1 | _to do_ |
 
@@ -97,9 +113,12 @@ To try the sensor pipeline yourself, copy a CSV like `data/inbox-samples/zone-se
 | GET | `/sales/revenue` | revenue by basket |
 | GET | `/kpis` | values of all HRC KPIs from the SCO KPI engine |
 | GET | `/supply/readiness?days=21` | baskets that cannot be packed, or only if overdue shipments arrive (BOM x stock x shipments) |
+| GET | `/supply/slack?stressDays=7` | slack per ingredient (how many days every delivery can be late before it runs out, the date and the store orders hit), a stress test with every delivery `stressDays` late, and single supplier failures |
+| GET | `/supply/impact?delayDays=7&fraction=1` | every shipment the next weeks depend on, ranked by the store orders at risk if it slips `delayDays` more days (or brings only `fraction` of its quantity) |
+| GET | `/supply/whatif?shipment={id}&delayDays=7&fraction=1` | one shipment: which baskets get worse, how many more store orders are at risk, and a one-line verdict |
 | GET | `/ops/errors?hours=168` | production errors grouped by error type and component (Community Idea DPI-I-772) |
 | POST | `/actions/done` | tick an action off today's list; an action that came from an SCO Issue closes that Issue (and reopens it when the tick is taken back) |
-| GET | `/selftest` | runs the 52 checks and returns the verdict |
+| GET | `/selftest` | runs the 65 checks and returns the verdict |
 | GET | `/briefing` | everything above in one call, with ranked actions |
 
 ## How it works
@@ -156,12 +175,12 @@ zpm "install holiday-rush-cockpit"
 How to check that it worked:
 
 1. `zpm "list"` shows `holiday-rush-cockpit 1.0.0`.
-2. http://localhost:52773/api/holidayrush/v1/selftest answers `all 52 checks passed`.
+2. http://localhost:52773/api/holidayrush/v1/selftest answers `all 65 checks passed`.
 3. http://localhost:52773/holidayrush/index.html opens the cockpit.
 
 ## Tests
 
-Open http://localhost:52773/api/holidayrush/v1/selftest (there is a link at the bottom of the cockpit). It runs 52 checks in about 20 seconds and answers with the verdict and every check: data counts, lot rules, basket readiness, ticking an action closes its SCO Issue, Power BI tables, cubes, every KPI through the SCO engine, the humidity pipeline, production error stats, REST and the page.
+Open http://localhost:52773/api/holidayrush/v1/selftest (there is a link at the bottom of the cockpit). It runs 65 checks in about 20 seconds and answers with the verdict and every check: data counts, lot rules, basket readiness, delivery slack, ticking an action closes its SCO Issue, Power BI tables, cubes, every KPI through the SCO engine, the humidity pipeline, production error stats, REST and the page.
 
 From a terminal:
 

@@ -33,6 +33,9 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 <Route Url="/kpis" Method="GET" Call="Kpis"/>
 <Route Url="/ops/errors" Method="GET" Call="ProductionErrors"/>
 <Route Url="/supply/readiness" Method="GET" Call="Readiness"/>
+<Route Url="/supply/slack" Method="GET" Call="Slack"/>
+<Route Url="/supply/impact" Method="GET" Call="Impact"/>
+<Route Url="/supply/whatif" Method="GET" Call="WhatIf"/>
 <Route Url="/actions/done" Method="POST" Call="ActionDone"/>
 <Route Url="/selftest" Method="GET" Call="SelfTest"/>
 <Route Url="/briefing" Method="GET" Call="Briefing"/>
@@ -45,7 +48,7 @@ ClassMethod Info() As %Status
         "name": "Holiday Rush Cockpit", "asOf": (##class(HRC.Util.Config).AsOf()),
         "warehouse": (##class(HRC.Util.Config).Warehouse()),
         "endpoints": ["GET /lots/next?item=PART004", "GET /inventory/expiry", "GET /suppliers/performance",
-                      "GET /humidity", "POST /humidity/poll", "GET /sales/late", "GET /sales/revenue", "GET /kpis", "GET /supply/readiness?days=21", "GET /ops/errors?hours=168", "POST /actions/done", "GET /selftest", "GET /briefing"]
+                      "GET /humidity", "POST /humidity/poll", "GET /sales/late", "GET /sales/revenue", "GET /kpis", "GET /supply/readiness?days=21", "GET /supply/slack?stressDays=7", "GET /supply/impact?delayDays=7", "GET /supply/whatif?shipment=&delayDays=7&fraction=1", "GET /ops/errors?hours=168", "POST /actions/done", "GET /selftest", "GET /briefing"]
     })
 }
 
@@ -119,6 +122,29 @@ ClassMethod LateOrders() As %Status
 ClassMethod Revenue() As %Status
 {
     quit ..Send({"asOf":(##class(HRC.Util.Config).AsOf()), "products":(##class(HRC.Sales.Util).RevenueByProduct())})
+}
+
+/// How late can deliveries be before an ingredient runs out? Slack per ingredient, a stress test and single supplier failures.
+ClassMethod Slack() As %Status
+{
+    quit ..Send(##class(HRC.Supply.Readiness).Slack(+$get(%request.Data("stressDays", 1), 7), $get(%request.Data("asOf", 1)), +$get(%request.Data("days", 1), 21)))
+}
+
+/// The open shipments the next weeks depend on, ranked by the store orders at risk if each slips delayDays more days.
+ClassMethod Impact() As %Status
+{
+    set fraction = $get(%request.Data("fraction", 1), 1)
+    quit ..Send(##class(HRC.Supply.Readiness).Impact(+$get(%request.Data("delayDays", 1), 7), +fraction, $get(%request.Data("asOf", 1)), +$get(%request.Data("days", 1), 21)))
+}
+
+/// What if one shipment slips delayDays more days, or brings only a fraction of its quantity?
+ClassMethod WhatIf() As %Status
+{
+    set sid = $get(%request.Data("shipment", 1))
+    quit:sid="" ..Send({"error":"Give a shipment id: /supply/whatif?shipment=<id>&delayDays=7&fraction=1"}, 400)
+    set fraction = $get(%request.Data("fraction", 1), 1)
+    set r = ##class(HRC.Supply.Readiness).WhatIf(sid, +$get(%request.Data("delayDays", 1), 7), +fraction, $get(%request.Data("asOf", 1)), +$get(%request.Data("days", 1), 21))
+    quit ..Send(r, $select(r.error'="":404, 1:200))
 }
 
 /// Basket readiness: can the open store orders of the next weeks be packed? (BOM x stock x incoming shipments)

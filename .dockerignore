@@ -5,3 +5,5 @@ install-log.json
 out/
 bi/
 docs/
+start-windows.cmd
+start.sh

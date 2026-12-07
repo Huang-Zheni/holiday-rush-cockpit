@@ -62,6 +62,38 @@ ClassMethod Run(outDir As %String = "", apiBase As %String = "http://webgateway/
     set nonCovered = 0, it = rd.ingredients.%GetIterator()
     while it.%GetNext(, .g) { set:g.status'="Covered" nonCovered = nonCovered + 1 }
     do ..Check(results, "readiness: ingredients that depend on deliveries found", nonCovered > 0, nonCovered_" of "_rd.ingredients.%Size())
+    // 5a2. what if a shipment slips: ranking and one scenario
+    set im = ##class(HRC.Supply.Readiness).Impact(7), details.impact = im
+    set top = $select(im.shipments.%Size():im.shipments.%Get(0), 1:"")
+    set sorted = 1, prev = "", it = im.shipments.%GetIterator()
+    while it.%GetNext(, .x) { set:(prev'="")&&(x.extraOrdersAtRisk>prev) sorted = 0  set prev = x.extraOrdersAtRisk }
+    do ..Check(results, "what-if: shipments ranked by store orders at risk", (im.shipments.%Size() > 0) && sorted, im.shipments.%Size()_" shipments, top +"_$select($isobject(top):top.extraOrdersAtRisk_" ("_top.shipment.supplier_")", 1:"-"))
+    set same = ##class(HRC.Supply.Readiness).Build()
+    do ..Check(results, "what-if: no scenario gives the same readiness", (same.ordersAffected = rd.ordersAffected) && (im.ordersAffectedNow = rd.ordersAffected), rd.ordersAffected_" orders affected")
+    if $isobject(top) {
+        set w = ##class(HRC.Supply.Readiness).WhatIf(top.shipment.shipmentId, 0, 0), details.whatIfMissing = w
+        do ..Check(results, "what-if: a shipment that never comes puts at least as many orders at risk as a week's delay", w.extraOrdersAtRisk >= top.extraOrdersAtRisk, w.verdict)
+        set w0 = ##class(HRC.Supply.Readiness).WhatIf(top.shipment.shipmentId, 0, 1)
+        do ..Check(results, "what-if: no change, nothing at stake", (w0.extraOrdersAtRisk = 0) && (w0.changes.%Size() = 0), w0.verdict)
+    }
+    // 5a3. how late can deliveries be?
+    set sl = ##class(HRC.Supply.Readiness).Slack(7), details.slack = sl
+    set sorted = 1, prev = "", cc = "", it = sl.ingredients.%GetIterator()
+    while it.%GetNext(, .x) {
+        set v = $select(x.slackDays="":999, 1:x.slackDays)
+        set:(prev'="")&&(v<prev) sorted = 0
+        set prev = v
+        set:x.item="PART001" cc = x
+    }
+    do ..Check(results, "slack: ingredients listed tightest first", (sl.ingredients.%Size() > 0) && sorted, sl.headline)
+    do ..Check(results, "slack: Candy Canes run out if deliveries slip 1 day", $isobject(cc) && (cc.slackDays = 0) && (cc.ordersHit > 0), $select($isobject(cc):cc.verdict, 1:"not listed"))
+    set s0 = ##class(HRC.Supply.Readiness).Slack(0)
+    do ..Check(results, "slack: no delay, no new shortage", s0.stress.ordersShort = s0.stress.ordersShortNow, s0.stress.verdict)
+    set s14 = ##class(HRC.Supply.Readiness).Slack(14)
+    do ..Check(results, "slack: a longer delay never helps", s14.stress.ordersShort >= sl.stress.ordersShort, sl.stress.ordersShort_" orders at 7 days, "_s14.stress.ordersShort_" at 14")
+    do ..Check(results, "slack: every supplier checked for a single failure", sl.singleSupplier.suppliers.%Size() > 0, sl.singleSupplier.verdict)
+    set wx = ##class(HRC.Supply.Readiness).WhatIf("NO-SUCH-SHIPMENT")
+    do ..Check(results, "what-if: unknown shipment is refused", wx.error '= "", wx.error)
     // 5b. production error stats (Community Idea DPI-I-772)
     set s1 = ##class(HRC.Ops.ErrorStats).Signature("Rejected sensor line 12 of a.csv: relativeHumidity is not a number: 'n/a' (sensor 'Loading Dock')")
     set s2 = ##class(HRC.Ops.ErrorStats).Signature("Rejected sensor line 31 of a.csv: relativeHumidity is not a number: '--' (sensor 'Packing Area')")
@@ -92,10 +124,12 @@ ClassMethod Run(outDir As %String = "", apiBase As %String = "http://webgateway/
     // 6. Task 4: briefing + REST
     set b = ##class(HRC.Briefing).Build(), details.briefing = b
     do ..Check(results, "briefing: actions for Sam", b.actions.%Size() > 0, b.actions.%Size()_" actions")
-    for path = "/", "/lots/next?item=PART004", "/briefing", "/kpis", "/ops/errors", "/supply/readiness" {
+    for path = "/", "/lots/next?item=PART004", "/briefing", "/kpis", "/ops/errors", "/supply/readiness", "/supply/slack?stressDays=7", "/supply/impact?delayDays=7" {
         set code = ..HttpGet(apiBase_path, .body)
         do ..Check(results, "rest: GET "_path, code = 200, code_" "_$extract(body, 1, 120))
     }
+    set code = ..HttpGet(apiBase_"/supply/whatif?shipment=NO-SUCH-SHIPMENT", .body)
+    do ..Check(results, "rest: GET /supply/whatif with an unknown shipment answers 404", code = 404, code_" "_$extract(body, 1, 120))
     set code = ..HttpGet($piece(apiBase, "/api/", 1)_"/holidayrush/index.html", .body)
     do ..Check(results, "web: dashboard page served", code = 200, code_" "_$length(body)_" bytes")
 

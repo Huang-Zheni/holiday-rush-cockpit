@@ -194,6 +194,27 @@
       <h3>Ingredients behind it</h3>
       <div class="scroll" id="readyItems"></div>
     </div>
+    <div class="panel" style="margin-top:16px">
+      <h3>How late can deliveries be?</h3>
+      <p class="hint" id="slackHint">Every open delivery is moved 1, 2, 3... days later, all together, and the balance is checked again. The slack of an ingredient is the longest delay it survives.</p>
+      <div class="big" id="slackHead"></div>
+      <div class="scroll" id="slackTable"><span class="muted">Working it out.</span></div>
+      <form class="lookup" id="stressForm" style="margin-top:12px">
+        <label>If every delivery comes<select id="stressDays"><option value="3">3 days late</option><option value="7" selected>7 days late</option><option value="14">14 days late</option></select></label>
+      </form>
+      <div class="result" id="slackStress"></div>
+      <p id="slackSingle"></p>
+      <details id="oneByOne">
+      <summary>One delivery at a time</summary>
+      <p class="hint" id="impactHint">Each shipment the next three weeks depend on is moved, one at a time, and the baskets are checked again.</p>
+      <form class="lookup" id="impactForm">
+        <label>If the shipment comes<select id="wiDelay"><option value="3">3 days later</option><option value="7" selected>7 days later</option><option value="14">14 days later</option></select></label>
+        <label>with<select id="wiFrac"><option value="1" selected>all of it</option><option value="0.5">only half</option><option value="0">nothing at all</option></select></label>
+      </form>
+      <div class="scroll" id="impactTable"><span class="muted">Working it out.</span></div>
+      <div id="impactDetail" class="result" hidden></div>
+      </details>
+    </div>
   </section>
 
   <section id="suppliers">
@@ -275,7 +296,7 @@
       </div>
     </div>
   </section>
-  <footer><a href="/api/holidayrush/v1/selftest" target="_blank" rel="noopener">Run the self-test</a> (52 checks, about 20 seconds). Data: CrunchCo Holiday Rush snapshot in InterSystems Supply Chain Orchestrator. Weather: Open-Meteo. Zone sensors: Holiday Rush Cockpit dataset.</footer>
+  <footer><a href="/api/holidayrush/v1/selftest" target="_blank" rel="noopener">Run the self-test</a> (65 checks, about 20 seconds). Data: CrunchCo Holiday Rush snapshot in InterSystems Supply Chain Orchestrator. Weather: Open-Meteo. Zone sensors: Holiday Rush Cockpit dataset.</footer>
 </main>
 <div id="tip" role="tooltip"></div>
 <script>
@@ -509,6 +530,46 @@ function readiness(r) {
       `<td>${g.dependsOn.map(d => `${esc(d.supplier)}, ${fmt(d.quantity)} units, ETA ${day(d.eta)}${d.risk ? ' <b>' + esc(d.risk.replace(/ \(.*/, '')) + '</b>' : ''} <span class="muted">(${esc(d.supplierOnTimePct)}% on time)</span>`).join('<br>') || '-'}</td></tr>`).join('') + '</table>';
 }
 
+async function slack() {
+  try {
+    const r = await get('/supply/slack?' + new URLSearchParams({stressDays: $('stressDays').value}));
+    const lvl = (x) => x.slackDays === '' ? 'good' : x.slackDays <= 0 ? 'critical' : x.slackDays <= 3 ? 'serious' : x.slackDays <= 10 ? 'warning' : 'good';
+    const can = (x) => x.slackDays === '' ? `${r.horizonDays}+ days` : x.slackDays < 0 ? 'short already' : x.slackDays === 0 ? 'not 1 day' : `${x.slackDays} day${x.slackDays === 1 ? '' : 's'}`;
+    const dates = (t) => t.replace(/\d{4}-\d{2}-\d{2}/g, (d) => day(d));
+    $('slackHead').textContent = dates(r.headline);
+    $('slackTable').innerHTML = `<table><tr><th>Ingredient</th><th>Deliveries can be late</th><th>Then runs out on</th><th class="num">Store orders hit</th><th>Used in</th></tr>` +
+      r.ingredients.map(x => `<tr><td>${esc(x.itemName)}</td><td>${statusBadge(lvl(x), can(x))}</td><td style="white-space:nowrap">${x.runsOutOn ? day(x.runsOutOn) : '-'}</td><td class="num">${x.runsOutOn ? fmt(x.ordersHit) : '-'}</td><td>${esc(x.usedIn)}</td></tr>`).join('') + '</table>';
+    $('slackStress').innerHTML = `<b>${esc(dates(r.stress.verdict))}</b>`;
+    $('slackSingle').textContent = r.singleSupplier.verdict;
+  } catch (e) { $('slackTable').innerHTML = `<span class="err">The slack check did not answer (${esc(e.message)}). Press Refresh to try again.</span>`; }
+}
+
+let impactRows = [];
+async function impact() {
+  const q = new URLSearchParams({delayDays: $('wiDelay').value, fraction: $('wiFrac').value});
+  $('impactDetail').hidden = true;
+  try {
+    const r = await get('/supply/impact?' + q);
+    impactRows = r.shipments;
+    const at = impactRows.filter(x => x.extraOrdersAtRisk > 0).length;
+    $('impactHint').textContent = `Each of the ${impactRows.length} shipments the next three weeks depend on is moved, one at a time, and the baskets are checked again. Today ${fmt(r.ordersAffectedNow)} store orders are at risk. ${at ? `${at} of these shipments would put more at risk: call those first.` : 'None of them would put more at risk.'}`;
+    $('impactTable').innerHTML = `<table><tr><th class="num">#</th><th>Supplier</th><th>Brings</th><th>ETA</th><th class="num">More orders at risk</th><th class="num">Baskets worse</th><th></th></tr>` +
+      impactRows.map((x, i) => `<tr><td class="num">${i + 1}</td><td>${esc(x.shipment.supplier)} <span class="muted">(${esc(x.shipment.supplierOnTimePct)}% on time)</span></td><td>${esc(x.shipment.items)}, ${fmt(x.shipment.quantity)} units</td>` +
+        `<td style="white-space:nowrap">${day(x.shipment.eta)}${x.shipment.overdue ? ' <b>overdue</b>' : ''}</td><td class="num">${x.extraOrdersAtRisk ? '<b>+' + fmt(x.extraOrdersAtRisk) + '</b>' : '0'}</td><td class="num">${fmt(x.basketsWorse)}</td>` +
+        `<td><button type="button" data-i="${i}">What changes</button></td></tr>`).join('') + '</table>';
+  } catch (e) { $('impactTable').innerHTML = `<span class="err">The what-if did not answer (${esc(e.message)}). Press Refresh to try again.</span>`; }
+}
+function impactDetail(i) {
+  const x = impactRows[i]; if (!x) return;
+  const txt = {'Short': 'Cannot pack', 'At risk': 'Waiting on overdue shipments', 'Depends on deliveries': 'Waiting on deliveries', 'Covered': 'Stock covers it'};
+  $('impactDetail').innerHTML = `<div class="big">${esc(x.verdict)}</div>` + (x.changes.length
+    ? `<table style="margin-top:8px"><tr><th>Basket</th><th>Now</th><th>Then</th><th class="num">Store orders at risk</th></tr>` +
+      x.changes.map(c => `<tr><td>${esc(c.basketName)}</td><td>${esc(txt[c.before.status] || c.before.status)}</td><td>${esc(txt[c.after.status] || c.after.status)}</td><td class="num">${fmt(c.before.ordersAffected)} to <b>${fmt(c.after.ordersAffected)}</b></td></tr>`).join('') + '</table>'
+    : '') + `<div class="muted" style="margin-top:6px">Shipment ${esc(x.shipment.shipmentId.slice(0, 8))} from ${esc(x.shipment.supplier)}: ${esc(x.shipment.items)}, ${fmt(x.shipment.quantity)} units, ETA ${day(x.shipment.eta)}${x.shipment.promised ? ', promised ' + day(x.shipment.promised) : ''}.</div>`;
+  $('impactDetail').hidden = false;
+  $('impactDetail').scrollIntoView({block: 'nearest'});
+}
+
 function lotForm(b) {
   const sel = $('lotItem');
   sel.innerHTML = b.packFirst.map(p => `<option value="${esc(p.item)}">${esc(p.itemName)} (${esc(p.item)})</option>`).join('');
@@ -544,13 +605,19 @@ async function load() {
     const b = last = await get('/briefing');
     render(b);
     if (!$('lotItem').options.length) { lotForm(b); $('lotItem').value = 'PART004'; findLot(); }
-    kpis();
+    kpis(); slack(); impact();
   } catch (e) {
     $('headline').textContent = 'The briefing did not load.';
     $('rest').textContent = `${e.message}. Check that the SCO container is running, then press Refresh.`;
   }
 }
 $('lotForm').addEventListener('submit', findLot);
+$('stressDays').addEventListener('change', slack);
+$('stressForm').addEventListener('submit', (e) => e.preventDefault());
+$('wiDelay').addEventListener('change', impact);
+$('wiFrac').addEventListener('change', impact);
+$('impactForm').addEventListener('submit', (e) => e.preventDefault());
+$('impactTable').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) impactDetail(+b.dataset.i); });
 $('refresh').addEventListener('click', load);
 $('print').addEventListener('click', () => { actions.open = true; last && render(last); print(); });
 $('moreActions').addEventListener('click', () => { actions.open = true; last && render(last); });

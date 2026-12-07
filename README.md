@@ -72,6 +72,8 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 | **Data pipeline health** | Community Idea [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772): production errors grouped by error type, with count, share, last seen and a Visual Trace link. Cube `HRCProductionErrors`, KPI `HRC_ProductionErrors`. | Interoperability Event Log, IRIS BI, Business KPI |
 | **Power BI report** | The same numbers in an external BI tool, see below. | SQL (ODBC) |
 
+![How late can deliveries be? Slack per ingredient, a stress test and single supplier failures](docs/cockpit-slack.png)
+
 ## Bonus points
 
 | Bonus | Points | Where |
@@ -153,7 +155,7 @@ SC_Data (CrunchCo) ─> cubes ─> SCO KPIs ─┐
 
 ![Power BI report on the SCO data](docs/powerbi.png)
 
-- **Monday Morning**: on-time delivery %, shipments at risk, expiring inventory %, late store orders, revenue to date and production errors; on-time % by supplier; units expired or expiring by item; humidity by zone over time; revenue by basket.
+- **Monday Morning**: on-time delivery %, shipments at risk, expiring inventory %, late store orders, revenue to date and production errors; on-time % by supplier; units expired or expiring by item; humidity by zone over time; revenue by basket. A *Filter by supplier* drop-down narrows the on-time and at-risk numbers to one supplier (North Pole Confections: 55.6% on time, 3 shipments at risk).
 - **Store Orders and Data Pipeline**: store orders late right now by store; production errors by error type (Community Idea DPI-I-772).
 
 The report reads flat tables that the app fills with the same rules as the cockpit, cubes and KPIs, so the numbers match (59.6% on time, 23 shipments at risk, 56.7% expiring, 69 late orders): `HRC_BI.SupplierShipment`, `HRC_BI.InventoryLot`, `HRC_BI.StoreOrder`, `HRC_BI.RevenueLine`, `HRC_BI.ProductionError` and `HRC_Data.HumidityReading`. Refresh them with `do ##class(HRC.BI.Refresh).Run()`.

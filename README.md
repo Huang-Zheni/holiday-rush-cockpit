@@ -47,6 +47,14 @@ On the contest snapshot (2026-12-11) the page opens with one sentence: **6 of 8 
 
 Each of those becomes a line on **today's list**, ranked, that Sam ticks off.
 
+How each number is counted (the cockpit, the cubes, the SCO KPIs and Power BI use the same rules):
+
+- **Promised day** of a shipment: its committed arrival date, or the requested one if nothing was committed.
+- **On time** (supplier): delivered on or before the promised day. The on-time % counts delivered shipments only.
+- **Running past the promised day** (supplier): not delivered yet, and the ETA is already after the promised day.
+- **Expired / expiring** (stock): the lot expired before the snapshot day, or expires within 21 days of it, too soon to sit on a store shelf.
+- **Late store order**: a shipment for it is not delivered and its ETA is after the promised day (58), or nothing has shipped, the order is not closed and its committed ship date has passed (11). Orders that were delivered late in the past (946) are counted separately and are not on the list, since nothing can be done about them now.
+
 | | |
 |---|---|
 | ![Can we pack the next three weeks?](docs/cockpit-baskets.png) | ![Humidity zones, forecast and SCO issues](docs/cockpit-humidity.png) |
@@ -92,7 +100,7 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 |---|---|---|
 | Own dataset | 3 | `data/zone-sensors.csv`: hourly humidity and temperature for 4 warehouse zones (Nov 20 – Dec 11, generator in `tools/`), plus live Open-Meteo weather. Each reading is keyed by the SCO location (`SC_Data.Location.uid`, `LOC-WARE-001`), the weather is fetched for that location's coordinates, and readings over the limit raise `SC_Data.Issue` records |
 | Business Intelligence Visualization | 3 | Power BI report on SCO data: [`bi/HolidayRushCockpit.pbix`](bi/HolidayRushCockpit.pbix), connected with the InterSystems IRIS connector to the `HRC_BI` tables (see *Power BI* above) |
-| Embedded Python | 3 | `HRC.Setup.DataLoader`, `HRC.Weather.Fetch` |
+| Embedded Python | 3 | Four `[ Language = python ]` methods: `HRC.Setup.DataLoader.LoadAllPy` loads all 17 contest CSV files into the SCO data model (idempotent, with a per-file report); `HRC.Weather.Fetch.Forecast` and `.Archive` read Open-Meteo for the warehouse location; `.Mock` makes an offline forecast when there is no network |
 | Docker | 2 | `Dockerfile`, `docker-compose.yml` |
 | IPM | 2 | `module.xml`, published in the community registry: `zpm "install holiday-rush-cockpit"` (see *Install with IPM* for how to check it) |
 | Community Idea implemented | 4 | [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772) "error stats visualizer for production": `HRC.Ops.ErrorStats`, cube `HRCProductionErrors`, KPI `HRC_ProductionErrors`, dashboard panel *Data pipeline health* |

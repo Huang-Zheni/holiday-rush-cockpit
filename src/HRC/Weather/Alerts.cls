@@ -92,10 +92,7 @@ ClassMethod RetirePastForecasts() As %Integer
     while rs.%Next() {
         set uid = rs.%Get("uid")
         continue:$piece(uid, "-", 3)>=today
-        set issue = ..IssueOpen(uid)
-        continue:'$isobject(issue)
-        set issue.status = "closed", issue.resolutionNote = "The forecast day has passed."
-        set:$$$ISOK(issue.%Save()) n = n + 1
+        set:..CloseIssue(uid, "The forecast day has passed.")'="" n = n + 1
     }
     quit n
 }
@@ -165,6 +162,47 @@ ClassMethod CreateIssue(uid As %String, description As %String, locationId As %S
 }
 
 /// Open (not closed) issue with this uid, or "".
+/// Close an SCO Issue with a comment, through SCO's Issue Management API
+/// (<class>SC.Core.API.KPI.IssueApiImpl</class>, the same call as POST /api/SC/scbi/v1/closeissue/{uid}),
+/// and read the issue back to be sure it is closed. Only if that is not possible (an SCO version
+/// without the API) is the issue closed by saving it directly.
+/// Returns "SCO issue API", "direct save", or "" when the issue could not be closed.
+ClassMethod CloseIssue(uid As %String, comment As %String) As %String
+{
+    set how = ""
+    try {
+        do ..ApiClose(uid, $extract(comment, 1, 400))
+        // read the status from the table, not from an object that may still be in memory
+        &sql(SELECT status INTO :st FROM SC_Data.Issue WHERE uid = :uid)
+        set:(SQLCODE=0)&&(st="closed") how = "SCO issue API"
+    } catch e { }
+    quit:how'="" how
+    set issue = ..IssueOpen(uid)
+    quit:'$isobject(issue) ""
+    set issue.status = "closed", issue.resolutionNote = $extract(comment, 1, 400), issue.resolutionUser = $username
+    try { set issue.closeTime = $zdatetime($horolog, 3) } catch e { }
+    set sc = issue.%Save()
+    // some SCO versions validate closeTime differently: closing matters more than the timestamp
+    set:$$$ISERR(sc) issue.closeTime = "", sc = issue.%Save()
+    quit $select($$$ISOK(sc):"direct save", 1:"")
+}
+
+/// SCO's close-issue call. Outside a web request it gets its own request and response objects;
+/// inside one (ticking from the page) the page's HTTP status is kept as it was.
+/// SCO keeps the comment as the resolution note (it must stay under 512 characters).
+ClassMethod ApiClose(uid As %String, comment As %String) [ Internal ]
+{
+    set hadResponse = $isobject($get(%response))
+    if hadResponse {
+        set status0 = %response.Status
+    } else {
+        new %request, %response
+        set %request = ##class(%CSP.Request).%New(), %response = ##class(%CSP.Response).%New()
+    }
+    do ##class(SC.Core.API.KPI.IssueApiImpl).CloseIssue(uid, {"comment":(comment)}, .code)
+    set:hadResponse %response.Status = status0
+}
+
 ClassMethod IssueOpen(uid As %String) As SC.Data.Issue
 {
     &sql(SELECT ID INTO :id FROM SC_Data.Issue WHERE uid = :uid)

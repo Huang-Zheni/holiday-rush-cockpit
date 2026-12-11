@@ -5,6 +5,10 @@ One page tells Sam what to do first: which supplier to call, which lot to pack, 
 
 ## TL;DR
 
+**Try it live: https://holiday-rush-cockpit.developer.iris-cloud.app/holidayrush/index.html** (InterSystems Developer Cloud, no install)
+
+Or run it yourself:
+
 ```bash
 git clone https://github.com/Huang-Zheni/holiday-rush-cockpit.git
 cd holiday-rush-cockpit
@@ -20,8 +24,6 @@ Try the API: `curl "http://localhost:52773/api/holidayrush/v1/lots/next?item=PAR
 > Ports 52773 and 1972 must be free. If the SCO quick-start (`sco-ce-setup`) is running, stop it first: `docker compose -f sco-ce-setup/docker-compose.yml stop`.
 
 ![Holiday Rush Cockpit: the morning briefing and today's list](docs/cockpit.png)
-
-**Try it live: https://holiday-rush-cockpit.developer.iris-cloud.app/holidayrush/index.html** (InterSystems Developer Cloud, no install)
 
 **Watch the 4-minute demo: https://youtu.be/lTroLNMcGSI**
 
@@ -77,7 +79,7 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 
 | Task | What we built | SCO features used |
 |---|---|---|
-| 1. Supplier performance KPI | Cube `HRCSupplierDelivery` (on time against the promised day, days late, PO value). SCO KPIs `HRC_SupplierLateDelivery` and `HRC_OpenShipmentsAtRisk`, per supplier. | Analytics cube, Business KPI |
+| 1. Supplier performance KPI | Cube `HRCSupplierDelivery` (on time against the promised day, days late, PO value). SCO KPIs `HRC_SupplierLateDelivery` (the late share; on-time % = 100 − this, 59.6% overall) and `HRC_OpenShipmentsAtRisk`, per supplier. | Analytics cube, Business KPI |
 | 2. Next-expiring lot API | `GET /lots/next?item=` returns the in-stock lot that expires next. It skips expired lots and lots expiring within 21 days of the ship date (`minDays` changes the window), says why each other lot was skipped, and builds a pick plan for a quantity. | SCO inventory data, REST |
 | 3. Humidity alerts | One Data Integration pipeline (Business Service, BPL, DTL) stores hourly readings from live Open-Meteo weather and from warehouse zone sensors (CSV drop folder). It opens an SCO Issue when a zone passes 75% or the forecast shows 6 hours or more at 90%. KPI `HRC_WarehouseHumidity`. | Data Integration, Business KPI, Issue Management |
 | 4. Warehouse dashboard | `/holidayrush/index.html`: the briefing, today's list, baskets, suppliers, stock with the lot lookup, humidity, store orders, and every KPI value from the SCO engine. KPIs `HRC_ExpiringInventoryPct`, `HRC_LateSalesOrders`, `HRC_RevenueByBasket`. Works on a phone, prints the list. | Business KPI |
@@ -86,7 +88,7 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 
 | | What it does | SCO features used |
 |---|---|---|
-| **A list Sam can work through** | Today's list is ranked, shared and tickable. Ticks are stored in IRIS, so the office PC and the tablet on the floor show the same list. Ticking a humidity action **closes the SCO Issue** with a resolution note, and taking the tick back reopens it. | Issue Management |
+| **A list Sam can work through** | Today's list is ranked, shared and tickable. Ticks are stored in IRIS, so the office PC and the tablet on the floor show the same list. Ticking a humidity action **closes the SCO Issue** through SCO's Issue Management API (the same call as `POST /api/SC/scbi/v1/closeissue/{uid}`), with a resolution note; taking the tick back reopens it. | Issue Management |
 | **Basket readiness** | Open store orders are exploded through the bill of materials into ingredient needs per day, and checked against usable stock (the shelf-life rule of Task 2) and the shipments still on the way. This is what connects a late supplier to the store orders it puts at risk. | SC_Data BOM, ProductInventory, SupplyShipment, SalesOrder |
 | **How late can deliveries be?** | A stress test on the basket readiness. All open deliveries are moved 1, 2, 3... days later together; the first delay at which an ingredient runs out is its slack, with the date and the store orders hit. It also moves every delivery 3, 7 or 14 days, checks whether any single supplier failing would leave an ingredient short, and, one shipment at a time, what a delay or a missing shipment changes. So Sam knows not only whom to call, but how much time is left. `GET /supply/slack`, `GET /supply/impact`, `GET /supply/whatif`. | SupplyShipment, SalesOrder, BOM, ProductInventory |
 | **Data pipeline health** | Community Idea [DPI-I-772](https://ideas.intersystems.com/ideas/DPI-I-772): production errors grouped by error type, with count, share, last seen and a Visual Trace link. Cube `HRCProductionErrors`, KPI `HRC_ProductionErrors`. | Interoperability Event Log, IRIS BI, Business KPI |
@@ -98,7 +100,7 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 
 | Bonus | Points | Where |
 |---|---|---|
-| Own dataset | 3 | `data/zone-sensors.csv`: hourly humidity and temperature for 4 warehouse zones (Nov 20 – Dec 11, generator in `tools/`), plus live Open-Meteo weather. Each reading is keyed by the SCO location (`SC_Data.Location.uid`, `LOC-WARE-001`), the weather is fetched for that location's coordinates, and readings over the limit raise `SC_Data.Issue` records |
+| Own dataset | 3 | `data/zone-sensors.csv`: simulated hourly humidity and temperature for 4 warehouse zones (Nov 20 – Dec 11; CrunchCo has no sensor feed, so `tools/make_zone_sensors.py` generates one), plus live Open-Meteo weather. Each reading is keyed by the SCO location (`SC_Data.Location.uid`, `LOC-WARE-001`), the weather is fetched for that location's coordinates, and readings over the limit raise `SC_Data.Issue` records |
 | Business Intelligence Visualization | 3 | Power BI report on SCO data: [`bi/HolidayRushCockpit.pbix`](bi/HolidayRushCockpit.pbix), connected with the InterSystems IRIS connector to the `HRC_BI` tables (see *Power BI* above) |
 | Embedded Python | 3 | Four `[ Language = python ]` methods: `HRC.Setup.DataLoader.LoadAllPy` loads all 17 contest CSV files into the SCO data model (idempotent, with a per-file report); `HRC.Weather.Fetch.Forecast` and `.Archive` read Open-Meteo for the warehouse location; `.Mock` makes an offline forecast when there is no network |
 | Docker | 2 | `Dockerfile`, `docker-compose.yml` |
@@ -160,7 +162,7 @@ SC_Data (CrunchCo) ─> cubes ─> SCO KPIs ─┐
 - `src/HRC/KPI/Setup.cls`: KPI definitions created through SCO's KPI API
 - `src/HRC/Weather/*`: interoperability pipeline, Open-Meteo client (Embedded Python), alert rules
 - `src/HRC/Briefing.cls`: turns the numbers into ranked actions for Sam
-- `data/zone-sensors.csv`: our own dataset: hourly humidity for 4 warehouse zones, Nov 20 – Dec 11 (generator in `tools/`)
+- `data/zone-sensors.csv`: our own dataset: simulated hourly humidity for 4 warehouse zones, Nov 20 – Dec 11 (generated by `tools/make_zone_sensors.py`); the outdoor weather is real (Open-Meteo)
 - `src/HRC/Ops/ErrorStats.cls`: production error statistics (Community Idea DPI-I-772)
 - `data/inbox-samples/`: a sensor-gateway file with some bad lines, dropped into the inbox once at install so the error stats show real pipeline errors
 - `data/crunchco/`: the contest dataset (MIT, InterSystems Developer Community), pinned so the build works offline
@@ -207,7 +209,7 @@ How to check that it worked:
 
 ## Tests
 
-Open http://localhost:52773/api/holidayrush/v1/selftest (there is a link at the bottom of the cockpit). It runs 65 checks in about 20 seconds and answers with the verdict and every check: data counts, lot rules, basket readiness, delivery slack, ticking an action closes its SCO Issue, Power BI tables, cubes, every KPI through the SCO engine, the humidity pipeline, production error stats, REST and the page.
+Open http://localhost:52773/api/holidayrush/v1/selftest (there is a link at the bottom of the cockpit). It runs 65 checks in about 20 seconds and answers with the verdict and every check (on the online demo, 2026-12-11: `{"pass":65,"fail":0,...}`): data counts, lot rules, basket readiness, delivery slack, ticking an action closes its SCO Issue, Power BI tables, cubes, every KPI through the SCO engine, the humidity pipeline, production error stats, REST and the page.
 
 From a terminal:
 

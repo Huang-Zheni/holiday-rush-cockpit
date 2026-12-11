@@ -32,7 +32,9 @@ ClassMethod Run(outDir As %String = "", apiBase As %String = "") As %Integer
     set s = ##class(HRC.Suppliers.Performance).BySupplier(), details.suppliers = s
     do ..Check(results, "suppliers: 6 suppliers rated", s.%Size() = 6, s.%Size())
     set a = ##class(HRC.Suppliers.Performance).AtRiskShipments(), details.atRisk = a
-    do ..Check(results, "suppliers: at-risk shipments listed", a.%Size() >= 0, a.%Size())
+    set atRisk = 0, it = s.%GetIterator()
+    while it.%GetNext(, .x) { set atRisk = atRisk + x.openAtRisk }
+    do ..Check(results, "suppliers: at-risk shipments listed, as many as the suppliers' at-risk counts", (a.%Size() > 0) && (a.%Size() = $select(atRisk > 25:25, 1:atRisk)), a.%Size()_" listed, "_atRisk_" at risk")
     // 4. cubes and KPIs through the SCO engine
     for cube = "HRCSupplierDelivery", "HRCInventoryExpiry", "HRCSalesOrders", "HRCSalesRevenue", "HRCWarehouseHumidity" {
         set n = ..CubeCount(cube)
@@ -117,7 +119,7 @@ ClassMethod Run(outDir As %String = "", apiBase As %String = "") As %Integer
         set uid = oi.%Get(0).uid
         set m = ##class(HRC.Actions).Mark("Humidity", uid, "test", 1)
         set st = ##class(HRC.Weather.Alerts).IssueOpen(uid).status
-        do ..Check(results, "actions: ticking a humidity action closes the SCO issue", st = "closed", uid_" "_st_" "_m.%ToJSON())
+        do ..Check(results, "actions: ticking a humidity action closes the SCO issue through SCO's issue API", (st = "closed") && (m.closedBy = "SCO issue API"), uid_" "_st_" "_m.%ToJSON())
         set m = ##class(HRC.Actions).Mark("Humidity", uid, "test", 0)
         set st = ##class(HRC.Weather.Alerts).IssueOpen(uid).status
         do ..Check(results, "actions: taking the tick back reopens it", st = "open", uid_" "_st)

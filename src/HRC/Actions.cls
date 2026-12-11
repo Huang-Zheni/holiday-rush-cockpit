@@ -18,7 +18,7 @@ ClassMethod Mark(area As %String, ref As %String, title As %String, done As %Boo
     if done {
         if '$isobject(log) { set log = ##class(HRC.Data.ActionLog).%New(), log.day = today, log.actionKey = key }
         set log.area = area, log.title = $extract(title, 1, 500), log.ref = ref, log.doneAt = $zdatetime($horolog, 3)
-        if ref?1"HRC-HUM".E { set r = ..SetIssue(ref, 1) if r = "closed" { set log.issueClosed = ref } set out.issue = ref, out.issueStatus = r }
+        if ref?1"HRC-HUM".E { set r = ..SetIssue(ref, 1, .by) if r = "closed" { set log.issueClosed = ref, out.closedBy = by } set out.issue = ref, out.issueStatus = r }
         set sc = log.%Save()
         if $$$ISERR(sc) set out.error = $system.Status.GetErrorText(sc)
     } else {
@@ -32,23 +32,21 @@ ClassMethod Mark(area As %String, ref As %String, title As %String, done As %Boo
 }
 
 /// Close or reopen an SCO Issue. Returns "closed", "open" or the reason it could not be changed.
-ClassMethod SetIssue(uid As %String, close As %Boolean) As %String
+/// Closing goes through SCO's Issue Management API (<var>by</var> tells how it was closed).
+/// SCO has no API to reopen an issue, so taking a tick back sets the issue open again directly.
+ClassMethod SetIssue(uid As %String, close As %Boolean, Output by As %String) As %String
 {
+    set by = ""
     set issue = ##class(HRC.Weather.Alerts).IssueOpen(uid)
     quit:'$isobject(issue) "not found"
     if close {
-        set issue.status = "closed", issue.resolutionNote = "Handled on the warehouse floor; ticked off in the Holiday Rush Cockpit."
-        set issue.resolutionUser = $username
-        try { set issue.closeTime = $zdatetime($horolog, 3) } catch e { }
-    } else {
-        set issue.status = "open", issue.resolutionNote = "", issue.resolutionUser = "", issue.closeTime = ""
+        kill issue
+        set by = ##class(HRC.Weather.Alerts).CloseIssue(uid, "Handled on the warehouse floor; ticked off in the Holiday Rush Cockpit.")
+        quit $select(by'="":"closed", 1:"could not be closed")
     }
+    set issue.status = "open", issue.resolutionNote = "", issue.resolutionUser = "", issue.closeTime = ""
     set sc = issue.%Save()
-    if $$$ISERR(sc) && close {
-        // some SCO versions validate closeTime differently: closing matters more than the timestamp
-        set issue.closeTime = "", sc = issue.%Save()
-    }
-    quit $select($$$ISOK(sc):$select(close:"closed", 1:"open"), 1:$system.Status.GetErrorText(sc))
+    quit $select($$$ISOK(sc):"open", 1:$system.Status.GetErrorText(sc))
 }
 
 /// Add "key" and "done" to today's actions, and append what was already handled today but is no

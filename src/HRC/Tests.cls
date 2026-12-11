@@ -16,7 +16,14 @@ ClassMethod Run(outDir As %String = "", apiBase As %String = "") As %Integer
     // 2. Task 2: next-expiring lot
     set r = ##class(HRC.Lots.Picker).NextLot("PART004", "2026-12-11", 21), details.nextLotPART004 = r
     do ..Check(results, "lots: PART004 has a next lot", $isobject(r.nextLot), $select($isobject(r.nextLot):r.nextLot.lotId_" expires "_r.nextLot.expirationDate, 1:r.message))
-    if $isobject(r.nextLot) do ..Check(results, "lots: next lot is beyond 21 days", r.nextLot.daysToExpiry > 21, r.nextLot.daysToExpiry)
+    if $isobject(r.nextLot) {
+        // the 21-day boundary, on a real lot: shipping exactly 21 days before it expires skips it, 22 days before keeps it
+        set lotId = r.nextLot.lotId, expH = ##class(HRC.Util.Config).ToH(r.nextLot.expirationDate)
+        set r21 = ##class(HRC.Lots.Picker).NextLot("PART004", ##class(HRC.Util.Config).FromH(expH - 21), 21)
+        set r22 = ##class(HRC.Lots.Picker).NextLot("PART004", ##class(HRC.Util.Config).FromH(expH - 22), 21)
+        set at21 = ..HasLot(r21.skippedLots, lotId), at22 = ..HasLot(r22.eligibleLots, lotId)
+        do ..Check(results, "lots: next lot is beyond 21 days; a lot expiring exactly 21 days after shipping is skipped, 22 days is kept", (r.nextLot.daysToExpiry > 21) && at21 && at22, lotId_" "_r.nextLot.daysToExpiry_" days; skipped at 21: "_at21_", kept at 22: "_at22)
+    }
     set ok = 1, it = r.skippedLots.%GetIterator()
     while it.%GetNext(, .l) { if (l.reason [ "expire") && (l.daysToExpiry > 21) set ok = 0 }
     do ..Check(results, "lots: skipped lots are expired or within 21 days", ok, r.skippedLots.%Size()_" skipped")
@@ -52,7 +59,12 @@ ClassMethod Run(outDir As %String = "", apiBase As %String = "") As %Integer
     set hs = ##class(HRC.Weather.Report).Summary(3), details.humidity = hs
     do ..Check(results, "humidity: zones with readings", hs.zones.%Size() > 0, hs.zones.%Size())
     do ..Check(results, "humidity: outdoor forecast loaded", hs.outdoorForecast.%Size() > 0, hs.outdoorForecast.%Size())
-    do ..Check(results, "humidity: issues raised", hs.openIssues.%Size() > 0, hs.openIssues.%Size())
+    // and a new issue goes through SCO's issue API (a temporary one, removed again)
+    set tuid = "HRC-SELFTEST-"_$job
+    &sql(DELETE FROM SC_Data.Issue WHERE uid = :tuid)
+    set made = ##class(HRC.Weather.Alerts).CreateIssue(tuid, "Self-test issue", "LOC-WARE-001", "Warehouse", 1, 1, {"rule":"selftest"})
+    &sql(DELETE FROM SC_Data.Issue WHERE uid = :tuid)
+    do ..Check(results, "humidity: issues raised, created through SCO's issue API", (hs.openIssues.%Size() > 0) && (made [ "(SCO issue API)"), hs.openIssues.%Size()_" open; "_made)
     set sc = ##class(Ens.Director).GetProductionStatus(.pn, .ps)
     do ..Check(results, "production: running", ps = 1, pn_" state "_ps)
     for item = "HRC Humidity Process", "HRC Weather Service", "HRC Sensor File Service" {
@@ -162,6 +174,14 @@ ClassMethod CubeCount(cube As %String) As %Integer
         set n = +rs.%GetOrdinalValue()
     } catch e { set n = -1 }
     quit n
+}
+
+/// Is a lot with this id in the list?
+ClassMethod HasLot(lots As %DynamicArray, lotId As %String) As %Boolean [ Internal ]
+{
+    set it = lots.%GetIterator()
+    while it.%GetNext(, .l) { return:l.lotId=lotId 1 }
+    quit 0
 }
 
 /// Where the REST API answers from inside the container: the built-in web server on port 52773

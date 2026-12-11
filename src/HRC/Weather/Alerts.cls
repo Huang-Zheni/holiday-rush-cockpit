@@ -149,7 +149,7 @@ ClassMethod CreateIssue(uid As %String, description As %String, locationId As %S
     } catch e {
         set err = e.DisplayString()
     }
-    if $isobject(..IssueOpen(uid)) quit "issue "_uid_" created"
+    if $isobject(..IssueOpen(uid)) quit "issue "_uid_" created (SCO issue API)"
     // fallback
     set issue = ##class(SC.Data.Issue).%New()
     set issue.uid = uid, issue.description = description, issue.issueCategory = "Humidity", issue.issueRegion = region

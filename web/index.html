@@ -400,7 +400,9 @@ function tiles(b) {
     ['Shipments running late', fmt(hd.supplyShipmentsAtRisk), lvl(hd.supplyShipmentsAtRisk, 5, 15), 'ETA after promised day'],
     ['Stock expired or expiring', fmt(exp, 1) + '%', lvl(exp, 10, 20), `${hd.expiredLots} expired lots`],
     ['Late store orders', fmt(hd.lateStoreOrders), lvl(hd.lateStoreOrders, 50, 150), 'not delivered yet'],
-    ['Most humid zone', hd.worstZoneHumidity === '' ? '-' : fmt(hd.worstZoneHumidity, 0) + '%', zoneLvl, hd.worstZone || 'no sensor data'],
+    ['Most humid zone now', hd.worstZoneHumidity === '' ? '-' : fmt(hd.worstZoneHumidity, 0) + '%',
+      (zoneLvl === 'good' && hd.openHumidityIssues) ? 'warning' : zoneLvl,
+      (hd.worstZone || 'no sensor data') + (hd.openHumidityIssues ? `; ${hd.openHumidityIssues} humidity issue${hd.openHumidityIssues > 1 ? 's' : ''} open` : '')],
   ];
   $('tiles').innerHTML = T.map(([l, v, s, n]) => `<div><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="note">${s ? statusBadge(s, label[s]) + ' ' : ''}${esc(n)}</div></div>`).join('');
 }

@@ -47,7 +47,8 @@ ClassMethod RaiseZoneAlert(r As HRC.Data.HumidityReading) As %String
         set existing.issueData = data.%ToJSON()
         set existing.description = ..ZoneDescription(r)
         set existing.severity = ..Severity(r.relativeHumidity)
-        do existing.%Save()
+        set sc = existing.%Save()
+        quit:$$$ISERR(sc) "zone alert update failed ("_uid_"): "_$system.Status.GetErrorText(sc)
         quit "zone alert updated ("_uid_")"
     }
     set data = {"rule":"zone", "zone":(r.zone), "peakHumidity":(r.relativeHumidity), "peakTime":(r.readingTime),

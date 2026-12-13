@@ -27,7 +27,7 @@ ClassMethod NextLot(item As %String, asOf As %String = "", minDays As %String = 
     set result = {
         "item": ($list(product,1)), "itemName": ($list(product,2)),
         "asOf": (asOf), "minShelfLifeDays": (minDays),
-        "rule": ("Skips lots with no stock, lots already expired on "_asOf_", and lots expiring on or before "_##class(HRC.Util.Config).FromH(cutoffH)_" (within "_minDays_" days of shipping)."),
+        "rule": ("Skips lots with no stock, lots with no expiration date, lots already expired on "_asOf_", and lots expiring on or before "_##class(HRC.Util.Config).FromH(cutoffH)_" (within "_minDays_" days of shipping)."),
         "nextLot": null, "eligibleLots": [], "skippedLots": [], "eligibleQuantity": 0
     }
     set sql = "SELECT uid, siteLocationId, quantity, quantityUom, expirationDate, lotNumber FROM SC_Data.ProductInventory "_
@@ -52,10 +52,9 @@ ClassMethod NextLot(item As %String, asOf As %String = "", minDays As %String = 
             do lot.%Set("reason", "no stock")
             do result.skippedLots.%Push(lot)
         } elseif expH = "" {
-            // no expiration recorded: treat as non-perishable, after every dated lot
-            do lot.%Set("note", "no expiration date recorded")
-            do result.eligibleLots.%Push(lot)
-            set eligibleQty = eligibleQty + lot.quantity
+            // no expiration recorded: for food we cannot show it will still be good on the shelf, so it is not shipped
+            do lot.%Set("reason", "no expiration date recorded: check the lot before it can ship")
+            do result.skippedLots.%Push(lot)
         } elseif expH < asOfH {
             do lot.%Set("reason", "expired")
             do result.skippedLots.%Push(lot)

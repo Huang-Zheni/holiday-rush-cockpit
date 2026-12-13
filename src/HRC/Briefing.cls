@@ -56,6 +56,16 @@ ClassMethod When(day As %String) As %String
     quit $case(h - $horolog, 0:"today", 1:"tomorrow", :"on "_##class(HRC.Weather.Alerts).DayName(day))
 }
 
+/// What to do about the late store orders, in plain words: unshipped ones first, then tell the stores.
+ClassMethod LateDetail(late As %DynamicObject) As %String
+{
+    set ns = +late.byStatus.%Get("Late - Not Shipped"), it = +late.byStatus.%Get("Late - In Transit"), d = ""
+    set:ns d = ns_$select(ns=1:" has", 1:" have")_" not shipped and the ship date has passed: pack "_$select(ns=1:"it", 1:"them")_" first today. "
+    set:it d = d_it_$select(it=1:" is", 1:" are")_" on the way but past the promised day: tell the stores. "
+    set:(+late.topStore.count)>1 d = d_"Most late: "_late.topStore.store_" ("_late.topStore.count_" orders)."
+    quit $zstrip(d, ">W")
+}
+
 ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry As %DynamicObject, late As %DynamicObject, humidity As %DynamicObject, pipeline As %DynamicObject = "", readiness As %DynamicObject = "") As %DynamicArray
 {
     set out = []
@@ -124,7 +134,7 @@ ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry 
     // 4. late store orders
     if late.lateOrders > 0 {
         do out.%Push({"priority":"medium", "area":"Store orders", "title":(late.lateOrders_$select(late.lateOrders=1:" store order is late", 1:" store orders are late")),
-                      "detail":"See the late orders list; prioritise them in today's packing plan.", "ref":"late-orders"})
+                      "detail":(..LateDetail(late)), "ref":"late-orders"})
     }
     // 5. data pipeline: readings that never reached the cockpit (bad sensor lines, failed records)
     if $isobject(pipeline) && (pipeline.totalErrors > 0) && (pipeline.errorTypes.%Size() > 0) {

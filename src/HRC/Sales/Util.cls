@@ -111,13 +111,18 @@ ClassMethod LateOrders(max As %Integer = 50) As %DynamicObject
         // delivered late is history: counted, but not listed as something to act on
         continue:st="Late - Delivered"
         set total = total + 1
+        set cn = ..CustomerName(rs.%Get("customerId")), byStore(cn) = $get(byStore(cn)) + 1
         if out.%Size() < max {
             do out.%Push({"order":(rs.%Get("uid")), "customer":(..CustomerName(rs.%Get("customerId"))), "status":(st),
                           "orderStatus":(rs.%Get("orderStatus")), "value":(+rs.%Get("orderValue")),
                           "committedDelivery":($piece(rs.%Get("committedDeliveryDate"), " ", 1))})
         }
     }
-    quit {"lateOrders":(total), "deliveredLate":(+counts.%Get("Late - Delivered")), "byStatus":(counts), "orders":(out)}
+    set top = {}, cn = ""
+    for { set cn = $order(byStore(cn), 1, n) quit:cn=""
+        set:n>(+top.count) top = {"store":(cn), "count":(n)}
+    }
+    quit {"lateOrders":(total), "deliveredLate":(+counts.%Get("Late - Delivered")), "byStatus":(counts), "topStore":(top), "orders":(out)}
 }
 
 /// Revenue by product (finished baskets), from store order lines placed up to the as-of date.

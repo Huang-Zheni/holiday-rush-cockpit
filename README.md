@@ -80,7 +80,7 @@ Open http://localhost:52773/holidayrush/index.html and follow Sam's morning. Eac
 | Task | What we built | SCO features used |
 |---|---|---|
 | 1. Supplier performance KPI | Cube `HRCSupplierDelivery` (on time against the promised day, days late, PO value). SCO KPIs `HRC_SupplierLateDelivery` (the late share; on-time % = 100 − this, 59.6% overall) and `HRC_OpenShipmentsAtRisk`, per supplier. | Analytics cube, Business KPI |
-| 2. Next-expiring lot API | `GET /lots/next?item=` returns the in-stock lot that expires next. It skips expired lots and lots expiring within 21 days of the ship date (`minDays` changes the window), says why each other lot was skipped, and builds a pick plan for a quantity. | SCO inventory data, REST |
+| 2. Next-expiring lot API | `GET /lots/next?item=` returns the in-stock lot that expires next. It skips expired lots, lots with no expiry date, and lots expiring within 21 days of the ship date (`minDays` changes the window), says why each other lot was skipped, and builds a pick plan for a quantity. | SCO inventory data, REST |
 | 3. Humidity alerts | One Data Integration pipeline (Business Service, BPL, DTL) stores hourly readings from live Open-Meteo weather and from warehouse zone sensors (CSV drop folder). It opens an SCO Issue when a zone passes 75% or the forecast shows 6 hours or more at 90%. KPI `HRC_WarehouseHumidity`. | Data Integration, Business KPI, Issue Management |
 | 4. Warehouse dashboard | `/holidayrush/index.html`: the briefing, today's list, baskets, suppliers, stock with the lot lookup, humidity, store orders, and every KPI value from the SCO engine. KPIs `HRC_ExpiringInventoryPct`, `HRC_LateSalesOrders`, `HRC_RevenueByBasket`. Works on a phone, prints the list. | Business KPI |
 

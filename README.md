@@ -203,7 +203,7 @@ The first three lines install the IPM client. `enable -community` must run in `%
 
 How to check that it worked:
 
-1. `zpm "list"` shows `holiday-rush-cockpit 1.1.1`.
+1. `zpm "list"` shows `holiday-rush-cockpit 1.1.2`.
 2. http://localhost:52773/api/holidayrush/v1/selftest answers `all 65 checks passed` (through a web gateway on port 52773, as in the SCO quick-start).
 3. http://localhost:52773/holidayrush/index.html opens the cockpit.
 

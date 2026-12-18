@@ -21,7 +21,7 @@ Or, after the clone, double-click **`start-windows.cmd`** (Windows) or run `sh s
 
 Try the API: `curl "http://localhost:52773/api/holidayrush/v1/lots/next?item=PART004"`
 
-> Ports 52773 and 1972 must be free. If the SCO quick-start (`sco-ce-setup`) is running, stop it first: `docker compose -f sco-ce-setup/docker-compose.yml stop`.
+> Ports 52773 and 1972 must be free. If the SCO quick-start (`sco-ce-setup`) is running, stop it first: `docker compose -f sco-ce-setup/docker-compose.yml stop`. Or use other ports: `HRC_WEB_PORT=8080 HRC_SUPERSERVER_PORT=1973 docker compose up -d --build --wait`, then open http://localhost:8080/holidayrush/index.html. With `--wait`, the command returns once the cockpit answers.
 
 ![Holiday Rush Cockpit: the morning briefing and today's list](docs/cockpit.png)
 

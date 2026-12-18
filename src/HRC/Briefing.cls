@@ -68,12 +68,18 @@ ClassMethod LateDetail(late As %DynamicObject) As %String
 
 ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry As %DynamicObject, late As %DynamicObject, humidity As %DynamicObject, pipeline As %DynamicObject = "", readiness As %DynamicObject = "") As %DynamicArray
 {
-    set out = []
-    // 1. humidity first: it destroys stock fastest
+    set out = [], zoneChecks = []
+    // 1. damp weather first: it destroys stock fastest (zone readings from earlier days come after the baskets)
     set it = humidity.openIssues.%GetIterator()
     while it.%GetNext(, .i) {
-        do out.%Push({"priority":"high", "area":"Humidity", "title":($select(i.data.rule="forecast":"Damp weather "_..When(i.data.day)_", protect soft goods", 1:"High humidity in "_i.zone)), "detail":(i.description), "ref":(i.uid)})
-        quit:out.%Size()>=2
+        if i.data.rule = "forecast" {
+            do out.%Push({"priority":"high", "area":"Humidity", "title":("Damp weather "_..When(i.data.day)_", protect soft goods"), "detail":(i.description), "ref":(i.uid)})
+        } else {
+            // a zone reading from an earlier day: say when it happened, and make it a check for today, not an alarm
+            set peakDay = $piece(i.data.peakTime, " ", 1)
+            do zoneChecks.%Push({"priority":"medium", "area":"Humidity", "title":("Check soft goods in "_i.zone_": humidity reached "_$fnumber(+i.data.peakHumidity, "", 0)_"%"_$select(peakDay'="":" on "_##class(HRC.Weather.Alerts).DayName(peakDay), 1:"")), "detail":(i.description), "ref":(i.uid)})
+        }
+        quit:(out.%Size()+zoneChecks.%Size())>=2
     }
     // 1b. baskets that cannot be packed (or only if late shipments arrive)
     if $isobject(readiness) {
@@ -95,8 +101,31 @@ ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry 
                           "detail":($extract(why, 1, 400)), "ref":(b.basket)})
         }
     }
-    // 2. suppliers to call: one call per supplier, most late shipments first, with what is still owed
-    kill bySup, rank
+    set it = zoneChecks.%GetIterator()
+    while it.%GetNext(, .z) { do out.%Push(z) }
+    // 2. suppliers to call: one call per supplier. First the suppliers whose late shipments hold up the most
+    //    store orders (baskets at risk that wait for them), then by the number of late shipments.
+    kill bySup, rank, holds
+    if $isobject(readiness) {
+        kill ingr2
+        set it = readiness.ingredients.%GetIterator()
+        while it.%GetNext(, .g) { set ingr2(g.item) = g }
+        set it = readiness.baskets.%GetIterator()
+        while it.%GetNext(, .b) {
+            continue:(b.status'="Short")&&(b.status'="At risk")
+            kill seen
+            set it2 = b.becauseOf.%GetIterator()
+            while it2.%GetNext(, .w) {
+                continue:'$data(ingr2(w.item))
+                set it3 = ingr2(w.item).dependsOn.%GetIterator()
+                while it3.%GetNext(, .d) {
+                    continue:(d.risk="")||$data(seen(d.supplier))
+                    set seen(d.supplier) = "", holds(d.supplier) = $get(holds(d.supplier)) + b.ordersAffected
+                    set holds(d.supplier, "baskets", b.basketName) = b.ordersAffected
+                }
+            }
+        }
+    }
     set it = atRisk.%GetIterator()
     while it.%GetNext(, .s) {
         set bySup(s.supplierName) = $get(bySup(s.supplierName)) + 1
@@ -104,16 +133,21 @@ ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry 
         while it2.%GetNext(, .li) { set bySup(s.supplierName, "items", li.itemName) = $get(bySup(s.supplierName, "items", li.itemName)) + li.quantity }
     }
     set name = ""
-    for { set name = $order(bySup(name)) quit:name=""  set rank(-bySup(name), name) = "" }
+    for { set name = $order(bySup(name)) quit:name=""  set rank(-$get(holds(name)), -bySup(name), name) = "" }
     set c = "", nCalls = 0
     for { set c = $order(rank(c)) quit:c=""
+        set c2 = ""
+        for { set c2 = $order(rank(c, c2)) quit:c2=""
         set name = ""
-        for { set name = $order(rank(c, name)) quit:name=""
+        for { set name = $order(rank(c, c2, name)) quit:name=""
+            set held = "", bn = ""
+            for { set bn = $order(holds(name, "baskets", bn), 1, no) quit:bn=""  set held = held_$select(held="":"", 1:", ")_bn_" ("_no_" store orders)" }
             set items = "", item = ""
             for { set item = $order(bySup(name, "items", item)) quit:item=""  set items = items_$select(items="":"", 1:", ")_item_" "_$fnumber(bySup(name, "items", item), ",") }
             set nCalls = nCalls + 1
             do out.%Push({"priority":($select(nCalls<=3:"high", 1:"medium")), "area":"Suppliers", "title":("Call "_name_": "_bySup(name)_$select(bySup(name)=1:" shipment is", 1:" shipments are")_" running past the promised day"),
-                          "detail":("Still owed: "_$extract(items, 1, 320)_"."), "ref":(name)})
+                          "detail":($select(held'="":"Holds up "_held_". ", 1:"")_"Still owed: "_$extract(items, 1, 320)_"."), "ref":(name)})
+        }
         }
     }
     // worst on-time supplier

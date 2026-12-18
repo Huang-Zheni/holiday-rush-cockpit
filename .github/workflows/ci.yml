@@ -1,0 +1,42 @@
+# Clean install + self-test: on every push, build the app from this clone with the
+# same command the README gives judges, then run the 65-check self-test against it.
+name: Clean install + self-test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  install-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start from a clean clone (README quick start)
+        run: docker compose up -d --build --wait --wait-timeout 1200
+
+      - name: Run the self-test (GET /api/holidayrush/v1/selftest)
+        run: |
+          curl -sS --max-time 600 http://localhost:52773/api/holidayrush/v1/selftest -o selftest.json
+          jq '{verdict, pass, fail}' selftest.json
+          test "$(jq -r '.fail' selftest.json)" = "0"
+          test "$(jq -r '.pass' selftest.json)" -ge 65
+
+      - name: Check the cockpit page and the morning briefing answer
+        run: |
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:52773/holidayrush/index.html)" = "200"
+          curl -sS --max-time 120 http://localhost:52773/api/holidayrush/v1/briefing | jq -e '.actions | length > 0'
+
+      - name: Keep the self-test result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selftest
+          path: selftest.json
+          if-no-files-found: ignore
+
+      - name: Container logs (on failure)
+        if: failure()
+        run: docker compose logs --tail 300

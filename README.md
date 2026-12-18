@@ -1,5 +1,7 @@
 # Holiday Rush Cockpit
 
+[![Clean install + self-test](https://github.com/Huang-Zheni/holiday-rush-cockpit/actions/workflows/ci.yml/badge.svg)](https://github.com/Huang-Zheni/holiday-rush-cockpit/actions/workflows/ci.yml)
+
 **A Monday-morning cockpit for Sam, the CrunchCo warehouse manager, built on InterSystems Supply Chain Orchestrator (SCO).**
 One page tells Sam what to do first: which supplier to call, which lot to pack, which stock to pull, which store orders are late, and when damp weather is about to ruin the cookies.
 
@@ -33,7 +35,7 @@ If you only have three minutes, look at these three things in the cockpit (http:
 
 1. **The top of the page answers "what do I do first?"** One sentence written from the data, six numbers, and *Today's list*, ranked. Tick the Loading Dock humidity line: the note says which SCO Issue it closed (Tasks 3 and 4).
 2. **Baskets > How late can deliveries be?** Candy canes have no slack: one day late and 223 store orders are hit. Gingerbread can wait 7 days. This links Task 1 (late suppliers) and Task 2 (usable stock) to the store orders Sam has to ship.
-3. **The self-test link at the bottom of the page** runs 65 checks in about 20 seconds, from data counts to every KPI through SCO's engine.
+3. **The self-test link at the bottom of the page** runs 65 checks in about 20 seconds, from data counts to every KPI through SCO's engine. GitHub Actions runs the same self-test on every push, after building the app from a clean clone with the quick-start command ([workflow](.github/workflows/ci.yml)).
 
 Everything else is listed below: the [five-minute walkthrough](#five-minute-walkthrough-be-sam-on-monday-morning), [the four contest tasks](#the-four-contest-tasks), the [bonus points](#bonus-points) with links, and the [REST API](#rest-api-apiholidayrushv1).
 

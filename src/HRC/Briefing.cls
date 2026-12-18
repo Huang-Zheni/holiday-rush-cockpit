@@ -69,7 +69,7 @@ ClassMethod LateDetail(late As %DynamicObject) As %String
 ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry As %DynamicObject, late As %DynamicObject, humidity As %DynamicObject, pipeline As %DynamicObject = "", readiness As %DynamicObject = "") As %DynamicArray
 {
     set out = [], zoneChecks = []
-    // 1. damp weather first: it destroys stock fastest (zone readings from earlier days come after the baskets)
+    // 1. damp weather first: it destroys stock fastest (zone readings from earlier days are checks for today, listed after the urgent calls)
     set it = humidity.openIssues.%GetIterator()
     while it.%GetNext(, .i) {
         if i.data.rule = "forecast" {
@@ -101,8 +101,6 @@ ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry 
                           "detail":($extract(why, 1, 400)), "ref":(b.basket)})
         }
     }
-    set it = zoneChecks.%GetIterator()
-    while it.%GetNext(, .z) { do out.%Push(z) }
     // 2. suppliers to call: one call per supplier. First the suppliers whose late shipments hold up the most
     //    store orders (baskets at risk that wait for them), then by the number of late shipments.
     kill bySup, rank, holds
@@ -150,6 +148,8 @@ ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry 
         }
         }
     }
+    set it = zoneChecks.%GetIterator()
+    while it.%GetNext(, .z) { do out.%Push(z) }
     // worst on-time supplier
     if suppliers.%Size() > 0 {
         set w = suppliers.%Get(0)

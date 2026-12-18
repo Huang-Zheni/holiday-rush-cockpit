@@ -43,7 +43,7 @@ On the contest snapshot (2026-12-11) the page opens with one sentence: **6 of 8 
 
 - Supplier on-time delivery is **59.6%**; the worst is North Pole Confections at 55.6%.
 - **23** supply shipments are running past their promised day.
-- **56.7%** of the stock is expired or expires within 21 days (8 expired lots, 54 expiring).
+- **52.6%** of the stock expires within 21 days (54 lots), and another **4.1%** has already expired (8 lots): 56.7% in all cannot ship.
 - **69** store orders are late right now.
 - The loading dock went over 75% humidity on three days, and damp weather is forecast.
 
@@ -180,7 +180,7 @@ SC_Data (CrunchCo) ─> cubes ─> SCO KPIs ─┐
 - **Monday Morning**: on-time delivery %, shipments at risk, expiring inventory %, late store orders, revenue to date and production errors; on-time % by supplier; units expired or expiring by item; humidity by zone over time; revenue by basket. A *Filter by supplier* drop-down narrows the on-time and at-risk numbers to one supplier (North Pole Confections: 55.6% on time, 3 shipments at risk).
 - **Store Orders and Data Pipeline**: store orders late right now by store; production errors by error type (Community Idea DPI-I-772).
 
-The report reads flat tables that the app fills with the same rules as the cockpit, cubes and KPIs, so the numbers match (59.6% on time, 23 shipments at risk, 56.7% expiring, 69 late orders): `HRC_BI.SupplierShipment`, `HRC_BI.InventoryLot`, `HRC_BI.StoreOrder`, `HRC_BI.RevenueLine`, `HRC_BI.ProductionError` and `HRC_Data.HumidityReading`. Refresh them with `do ##class(HRC.BI.Refresh).Run()`.
+The report reads flat tables that the app fills with the same rules as the cockpit, cubes and KPIs, so the numbers match (59.6% on time, 23 shipments at risk, 56.7% expired or expiring, 69 late orders): `HRC_BI.SupplierShipment`, `HRC_BI.InventoryLot`, `HRC_BI.StoreOrder`, `HRC_BI.RevenueLine`, `HRC_BI.ProductionError` and `HRC_Data.HumidityReading`. Refresh them with `do ##class(HRC.BI.Refresh).Run()`.
 
 The colours and fonts come from [`bi/holiday-rush-theme.json`](bi/holiday-rush-theme.json), so the report matches the cockpit.
 
@@ -203,7 +203,7 @@ The first three lines install the IPM client. `enable -community` must run in `%
 
 How to check that it worked:
 
-1. `zpm "list"` shows `holiday-rush-cockpit 1.1.2`.
+1. `zpm "list"` shows `holiday-rush-cockpit 1.1.3`.
 2. http://localhost:52773/api/holidayrush/v1/selftest answers `all 65 checks passed` (through a web gateway on port 52773, as in the SCO quick-start).
 3. http://localhost:52773/holidayrush/index.html opens the cockpit.
 

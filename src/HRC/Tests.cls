@@ -34,7 +34,7 @@ ClassMethod Run(outDir As %String = "", apiBase As %String = "") As %Integer
     set r4 = ##class(HRC.Lots.Picker).NextLot("PART003", , , , 5000), details.pickPlan = r4
     do ..Check(results, "lots: pick plan for 5000 units", $isobject(r4.pickPlan), r4.pickPlan.%Size()_" lots, shortfall "_r4.shortfall)
     set h = ##class(HRC.Lots.Picker).ExpiryHealth(), details.expiry = h
-    do ..Check(results, "inventory: expiring %", h.totalQuantity > 0, h.expiringPct_"% ("_h.expiredLots_" expired lots, "_h.expiringSoonLots_" expiring)")
+    do ..Check(results, "inventory: expiring %", (h.totalQuantity > 0) && ($zabs(h.expiredPct + h.expiringSoonPct - h.expiringPct) <= 0.1), h.expiringSoonPct_"% expiring within 21 days + "_h.expiredPct_"% expired = "_h.expiringPct_"% ("_h.expiredLots_" expired lots, "_h.expiringSoonLots_" expiring)")
     // 3. Task 1: suppliers
     set s = ##class(HRC.Suppliers.Performance).BySupplier(), details.suppliers = s
     do ..Check(results, "suppliers: 6 suppliers rated", s.%Size() = 6, s.%Size())

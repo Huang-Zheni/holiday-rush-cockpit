@@ -30,6 +30,7 @@ ClassMethod Build() As %DynamicObject
         "supplyShipmentsAtRisk": (atRisk.%Size()),
         "expiringInventoryPct": (expiry.expiringPct),
         "expiredLots": (expiry.expiredLots), "expiringSoonLots": (expiry.expiringSoonLots),
+        "expiredPct": (expiry.expiredPct), "expiringSoonPct": (expiry.expiringSoonPct),
         "lateStoreOrders": (late.lateOrders),
         "revenueToDate": (+$fnumber(totalRevenue, "", 2)),
         "openHumidityIssues": (humidity.openIssues.%Size()),
@@ -69,7 +70,9 @@ ClassMethod LateDetail(late As %DynamicObject) As %String
 ClassMethod Actions(suppliers As %DynamicArray, atRisk As %DynamicArray, expiry As %DynamicObject, late As %DynamicObject, humidity As %DynamicObject, pipeline As %DynamicObject = "", readiness As %DynamicObject = "") As %DynamicArray
 {
     set out = [], zoneChecks = []
-    // 1. damp weather first: it destroys stock fastest (zone readings from earlier days are checks for today, listed after the urgent calls)
+    // order of the list: a damp-weather FORECAST (days ahead, stock can still be protected) comes first; then baskets that
+    // depend on late shipments; then the supplier calls ranked by store orders held up; zone readings from earlier days
+    // are checks for today and come after all supplier calls (zoneChecks below); stock, store orders, data last
     set it = humidity.openIssues.%GetIterator()
     while it.%GetNext(, .i) {
         if i.data.rule = "forecast" {

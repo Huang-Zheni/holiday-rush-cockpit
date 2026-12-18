@@ -398,13 +398,22 @@ function tiles(b) {
     ['Baskets at risk', fmt(risky) + ' of ' + fmt((b.readiness && b.readiness.baskets.length) || 0), (hd.basketsShort ? 'critical' : risky ? 'critical' : 'good'), 'next three weeks'],
     ['Supplier on-time delivery', fmt(otd, 1) + '%', lvl(otd, 75, 60, false), 'delivered shipments'],
     ['Shipments running late', fmt(hd.supplyShipmentsAtRisk), lvl(hd.supplyShipmentsAtRisk, 5, 15), 'ETA after promised day'],
-    ['Stock expired or expiring', fmt(exp, 1) + '%', lvl(exp, 10, 20), `${hd.expiredLots} expired lots`],
+    ['Stock expiring within ' + (b.inventory ? b.inventory.minShelfLifeDays : 21) + ' days', fmt(hd.expiringSoonPct, 1) + '%', lvl(exp, 10, 20), `plus ${fmt(hd.expiredPct, 1)}% already expired (${hd.expiredLots} lots)`],
     ['Late store orders', fmt(hd.lateStoreOrders), lvl(hd.lateStoreOrders, 50, 150), 'not delivered yet'],
     ['Most humid zone now', hd.worstZoneHumidity === '' ? '-' : fmt(hd.worstZoneHumidity, 0) + '%',
       (zoneLvl === 'good' && hd.openHumidityIssues) ? 'warning' : zoneLvl,
       (hd.worstZone || 'no sensor data') + (hd.openHumidityIssues ? `; ${hd.openHumidityIssues} humidity issue${hd.openHumidityIssues > 1 ? 's' : ''} open` : '')],
   ];
-  $('tiles').innerHTML = T.map(([l, v, s, n]) => `<div><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="note">${s ? statusBadge(s, label[s]) + ' ' : ''}${esc(n)}</div></div>`).join('');
+  // a tile's badge uses the same words as today's list (Now / Today / When you can) when the list has an item for it,
+  // so "Now" only appears where there is something to do now; a tile with nothing on the list keeps OK / Watch
+  const A = b.actions || [], rank = {high: 3, medium: 2, low: 1};
+  const match = [a => a.area === 'Baskets', a => a.area === 'Suppliers' && /on-time rate/.test(a.title),
+    a => a.area === 'Suppliers' && /^Call /.test(a.title), a => a.area === 'Inventory', a => a.area === 'Store orders', a => a.area === 'Humidity'];
+  const badge = (i, s) => {
+    const top = A.filter(match[i]).reduce((m, a) => Math.max(m, rank[a.priority] || 0), 0);
+    return top === 3 ? statusBadge('critical', 'Now') : top === 2 ? statusBadge('warning', 'Today') : top === 1 ? statusBadge('good', 'When you can') : (s ? statusBadge(s === 'critical' ? 'warning' : s, s === 'good' ? 'OK' : 'Watch') : '');
+  };
+  $('tiles').innerHTML = T.map(([l, v, s, n], i) => `<div><div class="label">${esc(l)}</div><div class="value">${esc(v)}</div><div class="note">${badge(i, s)} ${esc(n)}</div></div>`).join('');
 }
 
 const SECTION = {'Humidity': 'humidity', 'Baskets': 'baskets', 'Suppliers': 'suppliers', 'Inventory': 'stock', 'Store orders': 'orders', 'Data pipeline': 'system'};
@@ -469,7 +478,7 @@ function humidity(h) {
 }
 
 function inventory(inv) {
-  $('invHint').textContent = `${fmt(inv.expiringPct, 1)}% of the ${fmt(inv.totalQuantity)} units in the building are expired or expire within ${inv.minShelfLifeDays} days of ${inv.asOf}.`;
+  $('invHint').textContent = `${fmt(inv.expiringSoonPct, 1)}% of the ${fmt(inv.totalQuantity)} units in the building expire within ${inv.minShelfLifeDays} days of ${inv.asOf}, and another ${fmt(inv.expiredPct, 1)}% has already expired (${fmt(inv.expiringPct, 1)}% in all cannot ship).`;
   const items = inv.items.filter(i => i.expired + i.expiringSoon > 0).sort((a, b) => (b.expired + b.expiringSoon) - (a.expired + a.expiringSoon));
   hbar($('invChart'), items.slice(0, 10).map(i => ({label: i.itemName, value: i.expired + i.expiringSoon,
     tip: `<b>${esc(i.itemName)}</b><br>${fmt(i.expired)} expired<br>${fmt(i.expiringSoon)} expiring soon<br>${fmt(i.atRiskPct, 1)}% of ${fmt(i.total)} units`})), {aria: 'Units expired or expiring by item', left: 190});
@@ -597,7 +606,7 @@ async function findLot(e) {
 }
 
 function render(b) {
-  $('subtitle').textContent = `CrunchCo Distribution Center. Orders and stock: snapshot of ${day(b.asOf)}. Weather: live${b.todayName ? ', ' + b.todayName : ''}.`;
+  $('subtitle').textContent = `CrunchCo Distribution Center. Orders and stock: snapshot of ${day(b.asOf)}. Weather: live${b.todayName ? ', today is ' + b.todayName : ''}.`;
   $('generated').textContent = 'Updated ' + b.generatedAt.slice(11, 16) + ' UTC';
   briefing(b); tiles(b); actions(b.actions, b.asOf); suppliers(b.suppliers); atRisk(b.atRiskShipments); humidity(b.humidity);
   inventory(b.inventory); lateOrders(b.lateOrders); revenue(b.revenueByBasket); pipeline(b.pipeline); readiness(b.readiness);

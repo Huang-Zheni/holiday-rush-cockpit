@@ -134,6 +134,8 @@ ClassMethod ExpiryHealth(asOf As %String = "", minDays As %String = "", location
         "totalQuantity": (tot), "expiredQuantity": (exp), "expiringSoonQuantity": (soon),
         "expiredLots": (lotsExp), "expiringSoonLots": (lotsSoon),
         "expiringPct": ($select(tot:+$fnumber((exp + soon) / tot * 100, , 1), 1:0)),
+        "expiredPct": ($select(tot:+$fnumber(exp / tot * 100, , 1), 1:0)),
+        "expiringSoonPct": ($select(tot:+$fnumber(soon / tot * 100, , 1), 1:0)),
         "items": (items)
     }
 }
